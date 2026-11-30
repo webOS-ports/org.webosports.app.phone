@@ -72,6 +72,7 @@ Item {
                 property bool isIncoming: false
                 property bool isMultiparty: false
                 property bool isIms: true
+                property string bearer: ""
                 property int duration: 0
             }
         }
@@ -438,6 +439,29 @@ Item {
 
             // Wi-Fi says nothing about a call that went circuit-switched
             line.imsWifi = true;
+            call.isIms = false;
+            compare(line.serviceLabel, "");
+        }
+
+        // The call's own bearer wins over the modem-wide imsWifi.
+        function test_callBearerDecidesWifi() {
+            var call = createTemporaryObject(imsCallComponent, root, { bearer: "iwlan" });
+            var line = makeLine(call, true, false);
+            compare(line.serviceLabel, "VoWiFi");
+
+            // Handed over from Wi-Fi to LTE
+            call.bearer = "cellular";
+            line.imsWifi = true;
+            compare(line.serviceLabel, "VoLTE");
+
+            // An unknown bearer leaves it to imsWifi
+            call.bearer = "unknown";
+            compare(line.serviceLabel, "VoWiFi");
+            line.imsWifi = false;
+            compare(line.serviceLabel, "VoLTE");
+
+            // Not IMS: no label, whatever the bearer
+            call.bearer = "iwlan";
             call.isIms = false;
             compare(line.serviceLabel, "");
         }
