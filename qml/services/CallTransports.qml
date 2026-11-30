@@ -184,9 +184,13 @@ Item {
      */
     function callBearerLabel(call, imsVoice, imsWifi) {
         if (!call) return "";
-        var wifi = call.bearer === "iwlan" ? true :
-                   call.bearer === "cellular" ? false : imsWifi === true;
-        var ims = wifi ? "VoWiFi" : "VoLTE";
+        var ims;
+        if (call.bearer === "iwlan" ||
+                (imsWifi === true && call.bearer !== "cellular")) {
+            ims = "VoWiFi";
+        } else {
+            ims = "VoLTE";
+        }
         // Synergy calls have no isIms
         if (call.isIms !== undefined) return call.isIms ? ims : "";
         var provider = call.providerId || "";
