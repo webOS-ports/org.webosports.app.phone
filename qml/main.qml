@@ -212,6 +212,7 @@ WebOSWindow {
     CallHistory {
         id: callHistoryModelId
         personListModel: personListModelId
+        telephonyManager: telephonyManagerId
     }
     FavoritesModel {
         id: favoritesModelId

@@ -73,6 +73,55 @@ function phoneNumberTypeLabel(type) {
 }
 
 /**
+ * The service a call log entry records for a call's providerId.
+ *
+ * A cellular call is com.palm.telephony in the log, as in the legacy one,
+ * whatever voicecall-manager calls its provider. Its oFono provider is
+ * "ofono-" plus the modem path ("ofono-/ril_0"), and that was being
+ * written to the log as is: every cellular call then read back as a
+ * call over some other account, labelled "OFONO-/RIL_0" and dialled back
+ * through a transport that does not exist. Also applied to what the log
+ * reads back, so entries written that way show as cellular too.
+ */
+function callLogService(providerId) {
+    var id = providerId ? String(providerId) : "";
+    if (id.length === 0 || id === TIL || id.indexOf("ofono") === 0)
+        return TIL;
+    return id;
+}
+
+/// The modem a cellular call went over, from voicecall-manager's oFono
+/// provider id: "/ril_0" for "ofono-/ril_0". Blank for any other id.
+function ofonoModemPath(providerId) {
+    var id = providerId ? String(providerId) : "";
+    return id.indexOf("ofono-") === 0 ? id.substring("ofono-".length) : "";
+}
+
+/**
+ * The operator to log with a cellular call: the name of the SIM's own
+ * operator ("Odido"), which stays the same abroad, and the network's name
+ * only for a SIM that does not carry one.
+ *
+ * `namesByModem` maps each modem path to { sim, network }, the names its
+ * SIM and its registration report. voicecall-manager has one oFono provider
+ * per modem, "ofono-" + its path, so on a phone with two SIMs each call
+ * finds its own SIM's name. A call without a modem in its id goes by
+ * `defaultModem`.
+ *
+ * Blank for a call that is not cellular, and for a modem with no names
+ * known: no name is better than another SIM's.
+ */
+function cellularOperatorName(providerId, defaultModem, namesByModem) {
+    if (callLogService(providerId) !== TIL)
+        return "";
+    var modem = ofonoModemPath(providerId) || defaultModem || "";
+    var names = (namesByModem && modem) ? namesByModem[modem] : null;
+    if (!names)
+        return "";
+    return names.sim || names.network || "";
+}
+
+/**
  * Display name for the transport a call went over. Prefers the account's own
  * network name, then its serviceName, then the last segment of the templateId
  * ("com.palm.telegram" -> "Telegram").

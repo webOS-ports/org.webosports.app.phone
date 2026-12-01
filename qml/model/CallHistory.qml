@@ -21,6 +21,8 @@ import LuneOS.Service 1.0
 import LuneOS.Telephony 1.0
 
 import "../services/IncomingCallsService.js" as IncomingCallsService
+import "../services"
+import "../services/ServiceLabels.js" as ServiceLabels
 
 /*
   DB8 history definition:
@@ -64,6 +66,8 @@ Db8Model {
 
     property bool showOnlyMissed: false;
     property ContactsModel personListModel;
+    /// Names the operator a cellular call went over; see addEndedCall.
+    property TelephonyManager telephonyManager
 
     kind: "com.palm.phonecallgroup:1"
     watch: true
@@ -157,8 +161,8 @@ Db8Model {
         // A call over a Synergy account is a different entry from a cellular
         // call to the same person on the same day, so the service is part of
         // the identity. Cellular keeps the legacy id so existing logs still match.
-        var service = endedVoiceCall.providerId || "com.palm.telephony";
-        if (service !== "com.palm.telephony")
+        var service = ServiceLabels.callLogService(endedVoiceCall.providerId);
+        if (service !== ServiceLabels.TIL)
             callGroupID += service + "_";
 
         return callGroupID;
@@ -203,13 +207,26 @@ Db8Model {
         // With Synergy a call can go over any calling account, so the log has
         // to record which one -- "service" is what the call log reads back to
         // show the network a call was placed on.
-        var callService = endedVoiceCall.providerId || "com.palm.telephony";
+        // A cellular call is com.palm.telephony, not the oFono provider.
+        var callService = ServiceLabels.callLogService(endedVoiceCall.providerId);
 
         var personDetails = {
             addr: endedVoiceCall.lineId,
             normalizedAddr: normalizedLineId,
             service: callService
         };
+
+        // The operator of the SIM a cellular call went over ("Odido"), kept
+        // with the call so the log still says it after the SIM is changed.
+        // On both ends' addresses: the row reads the other party's, which is
+        // what the group keeps as its recentcall_address.
+        var operatorName = telephonyManager
+                ? telephonyManager.operatorNameFor(endedVoiceCall.providerId) : "";
+        if (operatorName.length > 0)
+            personDetails.operatorName = operatorName;
+        var ownAddress = { addr: "", service: callService };
+        if (operatorName.length > 0)
+            ownAddress.operatorName = operatorName;
         if( foundPerson ) {
             personDetails.name = (foundPerson.nickname === "") ? (foundPerson.name.givenName + " " + foundPerson.name.familyName) : foundPerson.nickname;
             personDetails.personFamilyName = foundPerson.name.familyName;
@@ -222,7 +239,7 @@ Db8Model {
 
         if( endedVoiceCall.isIncoming ) {
             newCallItem.from = personDetails;
-            newCallItem.to.push({ addr: "", service: callService });
+            newCallItem.to.push(ownAddress);
 
             if(actionForCall===IncomingCallsService.Missed) {
                 newCallItem.type = "missed";
@@ -235,7 +252,7 @@ Db8Model {
             }
         }
         else {
-            newCallItem.from = { addr: "", service: callService };
+            newCallItem.from = ownAddress;
             newCallItem.to.push(personDetails);
             newCallItem.type = "outgoing";
         }

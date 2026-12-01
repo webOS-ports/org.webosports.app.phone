@@ -18,9 +18,12 @@
 
 import QtQuick 2.0
 import QtQml 2.2
+import QtQml.Models 2.2
 
 import QOfono 0.2
 import LuneOS.Service 1.0
+
+import "ServiceLabels.js" as ServiceLabels
 
 /**
  * Facade over the oFono modem: SIM state, network registration, radio power,
@@ -141,6 +144,22 @@ Item {
         name: "org.webosports.app.phone"
     }
 
+    /// The operator a call over `providerId` went through, for the call
+    /// log: "Odido". The default modem's names are the ones the rest of the
+    /// app shows; every other modem's come from otherModems. See
+    /// ServiceLabels.cellularOperatorName.
+    function operatorNameFor(providerId) {
+        var names = {};
+        for (var i = 0; i < otherModems.count; ++i) {
+            var other = otherModems.objectAt(i);
+            if (other)
+                names[other.modemPath] = { sim: other.simName, network: other.networkName };
+        }
+        if (modemManager.defaultModem)
+            names[modemManager.defaultModem] = { sim: serviceProviderName, network: networkName };
+        return ServiceLabels.cellularOperatorName(providerId, modemManager.defaultModem, names);
+    }
+
     /**
      * private API
      **/
@@ -194,6 +213,28 @@ Item {
         onStatusChanged: console.log("netreg->status:" , JSON.stringify(netreg.status));
         onNameChanged: console.log("netreg->name:" , JSON.stringify(netreg.name));
         onTechnologyChanged: console.log("netreg->technology:" , JSON.stringify(netreg.technology));
+    }
+
+    /*
+     * The SIM and the registration of every modem but the default one, so a
+     * call over a second SIM is logged with that SIM's operator and not
+     * left without one. Only the names are read; everything else here is
+     * the default modem's.
+     */
+    Instantiator {
+        id: otherModems
+        model: (modemManager.modems || []).filter(function(path) {
+            return path !== modemManager.defaultModem;
+        })
+        delegate: QtObject {
+            required property var modelData
+            readonly property string modemPath: modelData
+            readonly property string simName: otherSim.serviceProviderName
+            readonly property string networkName: otherNetreg.name
+
+            property OfonoSimManager otherSim: OfonoSimManager { modemPath: modelData }
+            property OfonoNetworkRegistration otherNetreg: OfonoNetworkRegistration { modemPath: modelData }
+        }
     }
 
     OfonoIpMultimediaSystem {
@@ -283,6 +324,7 @@ Item {
     }
 
     /// Exposed so SupplementaryServices can drive the same modem.
+    property alias modemManagerObject: modemManager
     property alias simManagerObject: simManager
     property alias modemObject: modem
     property alias networkRegistrationObject: netreg
