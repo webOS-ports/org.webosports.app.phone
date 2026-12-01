@@ -21,6 +21,7 @@ import LuneOS.Service 1.0
 import LuneOS.Telephony 1.0
 
 import "../services/IncomingCallsService.js" as IncomingCallsService
+import "../services/ServiceLabels.js" as ServiceLabels
 
 /*
   DB8 history definition:
@@ -157,8 +158,8 @@ Db8Model {
         // A call over a Synergy account is a different entry from a cellular
         // call to the same person on the same day, so the service is part of
         // the identity. Cellular keeps the legacy id so existing logs still match.
-        var service = endedVoiceCall.providerId || "com.palm.telephony";
-        if (service !== "com.palm.telephony")
+        var service = ServiceLabels.callLogService(endedVoiceCall.providerId);
+        if (service !== ServiceLabels.TIL)
             callGroupID += service + "_";
 
         return callGroupID;
@@ -203,7 +204,8 @@ Db8Model {
         // With Synergy a call can go over any calling account, so the log has
         // to record which one -- "service" is what the call log reads back to
         // show the network a call was placed on.
-        var callService = endedVoiceCall.providerId || "com.palm.telephony";
+        // A cellular call is com.palm.telephony, not the oFono provider.
+        var callService = ServiceLabels.callLogService(endedVoiceCall.providerId);
 
         var personDetails = {
             addr: endedVoiceCall.lineId,

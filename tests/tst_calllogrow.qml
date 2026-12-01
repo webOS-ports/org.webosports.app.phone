@@ -224,6 +224,22 @@ Item {
             compare(fakeDial.dialled.video, false);
         }
 
+        // An entry logged with oFono's provider id, as cellular calls were
+        // before the log mapped it to com.palm.telephony: a cellular call,
+        // with no service line and called back over the cellular network.
+        function test_ofono_entry_reads_as_cellular() {
+            var r = row(group("", 2, "", "ofono-/ril_0", "+31621489831"));
+            verify(!part(r, "serviceText").visible,
+                   "no service line, not \"" + part(r, "serviceText").text + "\"");
+            verify(!part(r, "videoMarker").visible, "no camera");
+            fakeDial.dialled = null;
+            var name = part(r, "nameText");
+            var n = name.mapToItem(r, Units.gu(1), name.height / 2);
+            mouseClick(r, n.x, n.y);
+            verify(fakeDial.dialled !== null, "the row dials");
+            compare(fakeDial.dialled.transport, "", "over the cellular network");
+        }
+
         // Without video on the account there is no camera, and no video call.
         function test_no_camera_no_video_call() {
             var r = row(group("Bob", 1, "p-nophoto", "com.palm.skype", "bob.1"));

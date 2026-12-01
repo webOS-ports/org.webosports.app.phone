@@ -27,6 +27,7 @@ import LuneOS.Telephony 1.0
 import "../model"
 import "../services"
 import "../services/PhoneNumberUtils.js" as PhoneNumberUtils
+import "../services/ServiceLabels.js" as ServiceLabels
 
 /**
  * One call group in the call log.
@@ -57,11 +58,11 @@ Column {
     property var contactAddress: model.recentcall_address
     property var remotePerson: (contactAddress && contactAddress.personId) ? contacts.personById(contactAddress.personId) : null
 
-    /// Which account the calls in this group went over; cellular is unlabelled.
-    readonly property string callService: (contactAddress && contactAddress.service)
-                                              ? contactAddress.service : ""
-    readonly property bool isSynergyCall: callService.length > 0 &&
-                                          callService !== "com.palm.telephony"
+    /// Which account the calls in this group went over: com.palm.telephony
+    /// for cellular, including entries logged with oFono's provider id.
+    readonly property string callService:
+        ServiceLabels.callLogService(contactAddress ? contactAddress.service : "")
+    readonly property bool isSynergyCall: callService !== ServiceLabels.TIL
 
     readonly property string serviceLabel: {
         if (!isSynergyCall || !callTransports) return "";

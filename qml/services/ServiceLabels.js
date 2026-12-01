@@ -73,6 +73,24 @@ function phoneNumberTypeLabel(type) {
 }
 
 /**
+ * The service a call log entry records for a call's providerId.
+ *
+ * A cellular call is com.palm.telephony in the log, as in the legacy one,
+ * whatever voicecall-manager calls its provider. Its oFono provider is
+ * "ofono-" plus the modem path ("ofono-/ril_0"), and that was being
+ * written to the log as is: every cellular call then read back as a
+ * call over some other account, labelled "OFONO-/RIL_0" and dialled back
+ * through a transport that does not exist. Also applied to what the log
+ * reads back, so entries written that way show as cellular too.
+ */
+function callLogService(providerId) {
+    var id = providerId ? String(providerId) : "";
+    if (id.length === 0 || id === TIL || id.indexOf("ofono") === 0)
+        return TIL;
+    return id;
+}
+
+/**
  * Display name for the transport a call went over. Prefers the account's own
  * network name, then its serviceName, then the last segment of the templateId
  * ("com.palm.telegram" -> "Telegram").

@@ -28,6 +28,7 @@ import LuneOS.Telephony 1.0
 import "../model"
 import "../services"
 import "../services/PhoneNumberUtils.js" as PhoneNumberUtils
+import "../services/ServiceLabels.js" as ServiceLabels
 
 /**
  * The opened call group: first every call in it, then the contact's other
@@ -55,9 +56,11 @@ Item {
     property CallTransports callTransports;
     property UiTheme appTheme
 
-    readonly property string callService: (callGroupAddress && callGroupAddress.service)
-                                              ? callGroupAddress.service : ""
-    readonly property bool isSynergyCall: callService.length > 0 && callService !== "com.palm.telephony"
+    // Entries logged with oFono's provider id read as cellular; see
+    // ServiceLabels.callLogService.
+    readonly property string callService:
+        ServiceLabels.callLogService(callGroupAddress ? callGroupAddress.service : "")
+    readonly property bool isSynergyCall: callService !== ServiceLabels.TIL
 
     readonly property string groupPhoneNumber: callGroupAddress ? (callGroupAddress.addr || "") : ""
 
@@ -94,8 +97,8 @@ Item {
         if (!address)
             return "";
 
-        var service = address.service;
-        if (service && service !== "com.palm.telephony")
+        var service = ServiceLabels.callLogService(address.service);
+        if (service !== ServiceLabels.TIL)
             return callTransports ? callTransports.labelFor(service).toUpperCase() : "";
 
         if (!address.personAddressType)
@@ -144,9 +147,10 @@ Item {
                                                                                 contacts.countryCode)
             /// The account this particular call went over, so tapping it back
             /// reaches the same place -- a group can hold calls over several.
-            property string _transport: (_remotePerson.service &&
-                                         _remotePerson.service !== "com.palm.telephony")
-                                            ? _remotePerson.service : ""
+            property string _transport: {
+                var service = ServiceLabels.callLogService(_remotePerson.service);
+                return service !== ServiceLabels.TIL ? service : "";
+            }
 
             Rectangle {
                 anchors.fill: parent
