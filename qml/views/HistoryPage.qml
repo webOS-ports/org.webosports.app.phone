@@ -62,9 +62,9 @@ BasePage {
      * chooser ran off the left of the screen while the filter ran off the
      * right, with the rounded end of the pill somewhere past the bezel.
      *
-     * The chooser keeps its size, because a radio button has to hold its
-     * caption; the filter takes what is left, because a field is as useful
-     * short as it is long.
+     * The filter takes what the chooser leaves, because a field is as useful
+     * short as it is long -- but not shorter than its own placeholder, so on
+     * a narrow phone the chooser gives way first. See buttonWidth.
      */
     Item {
         id: allOrMissedRect
@@ -85,10 +85,23 @@ BasePage {
             anchors.verticalCenter: parent.verticalCenter
             height: parent.height
 
-            /// Enough for "Missed" and its dot, and no more than a third of
-            /// the page each, so two captions cannot crowd out the filter.
+            /**
+             * The buttons share what the filter leaves them, up to 14 gu
+             * each, and never less than "Missed" needs.
+             *
+             * They used to take (width - 8 gu) / 2 each, which on the
+             * Galaxy A3 (38.6 gu wide) came to 14 gu apiece and left the
+             * filter about 7.5 gu: less than its own padding and magnifier
+             * (4.7 gu) plus "Filter" (3.9 gu in Prelude), so the
+             * placeholder read "F...". The filter is given its minimum
+             * first now. "Missed" is 5.7 gu in Prelude, so 8 gu holds it
+             * with the button's padding.
+             */
             readonly property real buttonWidth:
-                Math.min(Units.gu(14), (allOrMissedRect.width - Units.gu(8)) / 2)
+                Math.max(Units.gu(8),
+                         Math.min(Units.gu(14),
+                                  (allOrMissedRect.width - searchFieldInput.minimumWidth
+                                   - searchFieldInput.anchors.leftMargin) / 2))
 
             RadioButton {
                 text: "All"
@@ -99,6 +112,7 @@ BasePage {
             }
             RadioButton {
                 id: buttonOnlyMissed
+                objectName: "missedButton"
                 text: "Missed"
                 LuneOSRadioButton.useCollapsedLayout: true
                 width: allOrMissedChooser.buttonWidth
@@ -115,6 +129,10 @@ BasePage {
         SearchField {
             appTheme: historyPageId.appTheme
             id: searchFieldInput
+            objectName: "historyFilter"
+
+            /// "Filter" whole, with room to type a few digits after it.
+            readonly property real minimumWidth: Units.gu(12)
 
             anchors {
                 left: allOrMissedChooser.right

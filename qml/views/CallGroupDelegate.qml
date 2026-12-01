@@ -223,6 +223,7 @@ Column {
 
                     Item {
                         id: textLines
+                        objectName: "textLines"
                         width: parent.width
                         height: callGroupDelegate.firstLineHeight + callGroupDelegate.lineGap
                                 + lowerLines.height

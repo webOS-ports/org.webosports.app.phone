@@ -85,6 +85,20 @@ UiTheme {
     listBackgroundColor: 'transparent'
     listAlternateColor: 'transparent'
 
+    /**
+     * The handset's lists run almost to the edge of the screen.
+     *
+     * UiTheme's thirty pixels are the TouchPad's. On the Pre3 the call log
+     * is a bare enyo.DbList in a VFlexBox (CallLogView.js) with no margin
+     * at all, and a phone has no width to spare for one: at 3 gu a side the
+     * Galaxy A3 (540 px at GridUnit 14, the narrowest phone in grid units)
+     * gave a call log row under 11 gu for its text, and an international
+     * number in Prelude needs 14 ("+44 20 7946 0958" is 196 px there). So
+     * every number was elided after its first eight digits. The group box
+     * keeps a narrow margin so its rule still shows.
+     */
+    listMargin: Units.gu(0.8)
+
     serviceTextColor: '#aaaaaa'
     /*
      * #aaaaaa is .call-history-subitem, which is the service line and only
