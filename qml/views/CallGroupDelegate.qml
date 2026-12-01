@@ -64,8 +64,14 @@ Column {
         ServiceLabels.callLogService(contactAddress ? contactAddress.service : "")
     readonly property bool isSynergyCall: callService !== ServiceLabels.TIL
 
+    /// The account for a Synergy call ("TELEGRAM"), the SIM's operator for
+    /// a cellular one ("ODIDO"). A cellular call logged before the operator
+    /// was recorded has none, and keeps the line empty as on the Pre.
     readonly property string serviceLabel: {
-        if (!isSynergyCall || !callTransports) return "";
+        if (!isSynergyCall)
+            return (contactAddress && contactAddress.operatorName)
+                       ? String(contactAddress.operatorName).toUpperCase() : "";
+        if (!callTransports) return "";
         return callTransports.labelFor(callService).toUpperCase();
     }
 

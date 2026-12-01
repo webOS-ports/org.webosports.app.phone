@@ -240,6 +240,17 @@ Item {
             compare(fakeDial.dialled.transport, "", "over the cellular network");
         }
 
+        // A cellular call shows the operator of the SIM it went over.
+        function test_cellular_call_shows_its_operator() {
+            var g = group("", 1, "", "com.palm.telephony", "+31621489831");
+            g.recentcall_address.operatorName = "Odido";
+            var r = row(g);
+            var service = part(r, "serviceText");
+            verify(service.visible, "the operator has a line");
+            compare(service.text, "ODIDO");
+            verify(!part(r, "videoMarker").visible, "no camera");
+        }
+
         // Without video on the account there is no camera, and no video call.
         function test_no_camera_no_video_call() {
             var r = row(group("Bob", 1, "p-nophoto", "com.palm.skype", "bob.1"));

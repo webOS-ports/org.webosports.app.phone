@@ -21,6 +21,7 @@ import LuneOS.Service 1.0
 import LuneOS.Telephony 1.0
 
 import "../services/IncomingCallsService.js" as IncomingCallsService
+import "../services"
 import "../services/ServiceLabels.js" as ServiceLabels
 
 /*
@@ -65,6 +66,8 @@ Db8Model {
 
     property bool showOnlyMissed: false;
     property ContactsModel personListModel;
+    /// Names the operator a cellular call went over; see addEndedCall.
+    property TelephonyManager telephonyManager
 
     kind: "com.palm.phonecallgroup:1"
     watch: true
@@ -212,6 +215,18 @@ Db8Model {
             normalizedAddr: normalizedLineId,
             service: callService
         };
+
+        // The operator of the SIM a cellular call went over ("Odido"), kept
+        // with the call so the log still says it after the SIM is changed.
+        // On both ends' addresses: the row reads the other party's, which is
+        // what the group keeps as its recentcall_address.
+        var operatorName = telephonyManager
+                ? telephonyManager.operatorNameFor(endedVoiceCall.providerId) : "";
+        if (operatorName.length > 0)
+            personDetails.operatorName = operatorName;
+        var ownAddress = { addr: "", service: callService };
+        if (operatorName.length > 0)
+            ownAddress.operatorName = operatorName;
         if( foundPerson ) {
             personDetails.name = (foundPerson.nickname === "") ? (foundPerson.name.givenName + " " + foundPerson.name.familyName) : foundPerson.nickname;
             personDetails.personFamilyName = foundPerson.name.familyName;
@@ -224,7 +239,7 @@ Db8Model {
 
         if( endedVoiceCall.isIncoming ) {
             newCallItem.from = personDetails;
-            newCallItem.to.push({ addr: "", service: callService });
+            newCallItem.to.push(ownAddress);
 
             if(actionForCall===IncomingCallsService.Missed) {
                 newCallItem.type = "missed";
@@ -237,7 +252,7 @@ Db8Model {
             }
         }
         else {
-            newCallItem.from = { addr: "", service: callService };
+            newCallItem.from = ownAddress;
             newCallItem.to.push(personDetails);
             newCallItem.type = "outgoing";
         }

@@ -90,6 +90,37 @@ function callLogService(providerId) {
     return id;
 }
 
+/// The modem a cellular call went over, from voicecall-manager's oFono
+/// provider id: "/ril_0" for "ofono-/ril_0". Blank for any other id.
+function ofonoModemPath(providerId) {
+    var id = providerId ? String(providerId) : "";
+    return id.indexOf("ofono-") === 0 ? id.substring("ofono-".length) : "";
+}
+
+/**
+ * The operator to log with a cellular call: the name of the SIM's own
+ * operator ("Odido"), which stays the same abroad, and the network's name
+ * only for a SIM that does not carry one.
+ *
+ * `namesByModem` maps each modem path to { sim, network }, the names its
+ * SIM and its registration report. voicecall-manager has one oFono provider
+ * per modem, "ofono-" + its path, so on a phone with two SIMs each call
+ * finds its own SIM's name. A call without a modem in its id goes by
+ * `defaultModem`.
+ *
+ * Blank for a call that is not cellular, and for a modem with no names
+ * known: no name is better than another SIM's.
+ */
+function cellularOperatorName(providerId, defaultModem, namesByModem) {
+    if (callLogService(providerId) !== TIL)
+        return "";
+    var modem = ofonoModemPath(providerId) || defaultModem || "";
+    var names = (namesByModem && modem) ? namesByModem[modem] : null;
+    if (!names)
+        return "";
+    return names.sim || names.network || "";
+}
+
 /**
  * Display name for the transport a call went over. Prefers the account's own
  * network name, then its serviceName, then the last segment of the templateId
