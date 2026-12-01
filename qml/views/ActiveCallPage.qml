@@ -639,6 +639,11 @@ BasePage {
                                   ? CallMessages.callStateEnded
                               : root.selectedCall && root.selectedCall.status === VoiceCall.STATUS_HELD
                                   ? CallMessages.callStateHold
+                              // Held at the far end: the call is still active
+                              // here, so it would otherwise just keep counting.
+                              : root.selectedCall && root.selectedCall.status === VoiceCall.STATUS_ACTIVE
+                                  && root.selectedCall.isRemoteHeld === true
+                                  ? CallMessages.callStateRemoteHold
                               : root.conferenceOnly
                                   ? PhoneNumberUtils.formatDuration(CallLines.duration(root.lines[0]))
                               : root.selectedCall

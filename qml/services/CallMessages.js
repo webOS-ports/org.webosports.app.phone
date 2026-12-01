@@ -32,6 +32,8 @@ var callStateDialing = qsTr("Dialing");
 var callStateEnding = qsTr("Ending");
 var callStateEnded = qsTr("Ended");
 var callStateHold = qsTr("On hold");
+// The other party put the call on hold (oFono RemoteHeld); still active here.
+var callStateRemoteHold = qsTr("Held by other party");
 var callStateIncoming = qsTr("Incoming");
 var callStateWaiting = qsTr("Call waiting");
 var callStateActive = qsTr("Active");

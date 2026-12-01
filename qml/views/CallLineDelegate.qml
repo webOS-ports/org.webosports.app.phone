@@ -118,6 +118,8 @@ Item {
 
         switch (voiceCall.status) {
         case VoiceCall.STATUS_ACTIVE:
+            if (voiceCall.isRemoteHeld === true)
+                return CallMessages.callStateRemoteHold;
             return PhoneNumberUtils.formatDuration(lineDuration);
         case VoiceCall.STATUS_HELD:       return CallMessages.callStateHold;
         case VoiceCall.STATUS_DIALING:
