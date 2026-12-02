@@ -209,15 +209,20 @@ WebOSWindow {
 
     OfonoSimManager {
         id: simManager
+        objectName: "simPinManager"
 
         modemPath: _pinModemPath !== "" ? _pinModemPath : modemManager.defaultModem
 
         onEnterPinComplete: (error, errorString) => _handlePinComplete(error, errorString)
         onResetPinComplete: (error, errorString) => _handlePinComplete(error, errorString)
 
+        // Read as the property: QOfono passes the map as the signal's argument,
+        // and a handler that uses it without declaring it relies on parameter
+        // injection, which Qt 6 deprecates.
         onPinRetriesChanged: {
-            for (var type in pinRetries) {
-                if (type === PinTypes.SimPuk.toString() && pinRetries[type] === 0)
+            var retries = simManager.pinRetries || {};
+            for (var type in retries) {
+                if (type === PinTypes.SimPuk.toString() && retries[type] === 0)
                     _handleSimPermBlocked();
             }
         }
