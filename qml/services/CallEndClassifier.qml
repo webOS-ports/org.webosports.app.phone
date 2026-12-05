@@ -51,6 +51,10 @@ Item {
     /// A call we placed that the other side declined, was busy for, or did
     /// not answer. `reason` keys into CallMessages.callNotTaken.
     signal notTaken(var call, string reason)
+    /// A call that ended the ordinary way: a connected call that did not
+    /// drop, whoever hung up, or one we took back while it rang out. What
+    /// 2.2.4 announced with its "Call ended" banner (announceDisconnectNormal).
+    signal ended(var call)
 
     /**
      * The reason for an internet call's end, from the connector's
@@ -130,10 +134,14 @@ Item {
         if (entry.connected) {
             if (reason === "network")
                 dropped(entry.call, "networkfailure");
+            else
+                ended(entry.call);
         } else if (reason === "declined" || reason === "busy" || reason === "noanswer") {
             notTaken(entry.call, reason);
         } else if (reason !== "local") {
             failed(entry.call);
+        } else {
+            ended(entry.call);
         }
     }
 

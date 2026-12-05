@@ -76,7 +76,29 @@ BasePage {
     // own is a line, the whole conference is one. One line fills the card;
     // with more, each stacks in it with its own hangup (MultiLineView).
     readonly property var allCalls: voiceCallMgrWrapper ? voiceCallMgrWrapper.allCallsList : []
-    readonly property var lines: CallLines.group(allCalls)
+    readonly property var _liveLines: CallLines.group(allCalls)
+    readonly property var lines: ended ? _endedLines : _liveLines
+
+    /**
+     * The last call has ended and the screen stays a moment to say so, as
+     * 2.2.4's did (ActiveCall.DISCONNECTED_WAIT, LineState's "Ended"):
+     * PhoneWindow sets this and takes the page down a second later. The card
+     * keeps showing the call it was showing, the time reads "Ended" and the
+     * controls take no taps. By then the call is out of the list, so what it
+     * showed is what it last had.
+     */
+    property bool ended: false
+    property var _endedLines: []
+    property string _endedAddress: ""
+
+    on_LiveLinesChanged: {
+        if (_liveLines.length > 0 && !ended)
+            _endedLines = _liveLines;
+    }
+    onFormattedAddressChanged: {
+        if (formattedAddress.length > 0 && !ended)
+            _endedAddress = formattedAddress;
+    }
     readonly property bool multipleLines: lines.length > 1
     /// A conference and nothing else: 2.x's SingleConferenceCall, the card
     /// titled "Conference call" over the list of who is in it.
@@ -86,7 +108,12 @@ BasePage {
     // taps another line.
     property var selectedCall: voiceCall
 
-    onVoiceCallChanged: selectedCall = voiceCall
+    onVoiceCallChanged: {
+        selectedCall = voiceCall;
+        // Pointed at a call again: it is not the one that ended.
+        if (voiceCall)
+            ended = false;
+    }
 
     readonly property alias keyTone: keyTonePlayer
 
@@ -160,6 +187,8 @@ BasePage {
         ? PhoneNumberUtils.formatForDisplay(selectedCall.lineId,
                                             contacts ? contacts.countryCode : "US", false)
         : ""
+    /// formattedAddress, kept through the moment the page says "Ended".
+    readonly property string shownAddress: ended ? _endedAddress : formattedAddress
 
     /// The modem is registered with IMS for voice; see TelephonyManager.imsVoice.
     readonly property bool imsVoice: !!telephonyManager && telephonyManager.imsVoice
@@ -349,7 +378,7 @@ BasePage {
                         lineHeight: Units.gu(3.6)
                         lineHeightMode: Text.FixedHeight
                         text: root.conferenceOnly ? CallMessages.conferenceCall
-                            : contactName.length > 0 ? contactName : root.formattedAddress
+                            : contactName.length > 0 ? contactName : root.shownAddress
                     }
 
                     Text {
@@ -359,7 +388,7 @@ BasePage {
                         color: '#ffffff'
                         font.pixelSize: Units.gu(1.6)
                         visible: !root.conferenceOnly && displayName.contactName.length > 0 && text.length > 0
-                        text: root.formattedAddress
+                        text: root.shownAddress
                     }
 
                     Text {
@@ -606,7 +635,9 @@ BasePage {
                         font.pixelSize: Units.gu(1.6)
                         // "On hold" for a call left on hold on its own, as
                         // LineState labelled it; the time otherwise.
-                        text: root.selectedCall && root.selectedCall.status === VoiceCall.STATUS_HELD
+                        text: root.ended
+                                  ? CallMessages.callStateEnded
+                              : root.selectedCall && root.selectedCall.status === VoiceCall.STATUS_HELD
                                   ? CallMessages.callStateHold
                               : root.conferenceOnly
                                   ? PhoneNumberUtils.formatDuration(CallLines.duration(root.lines[0]))
@@ -750,6 +781,16 @@ BasePage {
         objectName: "tapGuard"
         z: 1
         enabled: tapGuardTime.running || !!root.voiceCallMgrWrapper.callControlPending
+    }
+
+    // The call has ended and the page is only saying so: nothing on it does
+    // anything now (2.2.4 disabled the buttons of a line Disconnected).
+    MouseArea {
+        objectName: "endedGuard"
+        anchors.fill: parent
+        z: 2
+        enabled: root.ended
+        visible: root.ended
     }
 
     function _addToContacts(address) {

@@ -95,6 +95,47 @@ WebOSWindow {
     property bool _foregroundKnown: false
     property string _foregroundAppId: ""
 
+    /**
+     * The user is looking at the call: the call screen is the page up in this
+     * card and the card is in front, or the call screen over the lock screen
+     * is up. A call that ends while this holds needs no "Call ended" banner,
+     * the screen saying "Ended" itself; 2.2.4 announced the end only when the
+     * call card was not focused (announceDisconnectNormal).
+     */
+    readonly property bool callScreenInFront:
+        (visible && inFront
+         && (!!(stackView.currentItem as ActiveCallPage)
+             || !!(stackView.currentItem as VideoCallPage)))
+        || (!!lockedCallWindow && lockedCallWindow.visible)
+
+    /*
+     * Whether the call screen was in front when each call ended, by line.
+     * Why a call ended can come a moment after it did (CallEndClassifier
+     * waits for the reason), when the screen has changed; asked then, this
+     * answers for the moment of the end. Entries go after a few seconds.
+     */
+    property var _endsSeen: ({})
+
+    function _noteCallEnd(voiceCall) {
+        var now = Date.now();
+        for (var lineId in _endsSeen) {
+            if (now - _endsSeen[lineId].at > 5000)
+                delete _endsSeen[lineId];
+        }
+        _endsSeen[String(voiceCall.lineId)] = { seen: callScreenInFront, at: now };
+    }
+
+    /// Whether the user saw the call with `lineId` end: the call screen was in
+    /// front when it ended or, the end not yet noted, is now.
+    function callEndWasSeen(lineId) {
+        var noted = _endsSeen[String(lineId)];
+        if (noted) {
+            delete _endsSeen[String(lineId)];
+            return noted.seen;
+        }
+        return callScreenInFront;
+    }
+
     function __handleForegroundApp(message) {
         var info = JSON.parse(message.payload);
         if (info.appId === undefined)  // a failed reply carries none
@@ -225,6 +266,8 @@ WebOSWindow {
         target: voiceCallMgrWrapper
 
         function onIncomingCall(voiceCall) {
+            // A call coming in while the last one's screen says "Ended".
+            phoneWindowId._finishEndedCallScreen();
             currentContact.lineId = voiceCall.lineId;
 
             if(voiceCall) {
@@ -280,6 +323,7 @@ WebOSWindow {
 
         function onEndingCall(voiceCall) {
             console.log("VoiceCall " + voiceCall.lineId + " ended")
+            phoneWindowId._noteCallEnd(voiceCall);
 
             /*
              * With another call still up, stay on the call screen and point
@@ -308,36 +352,70 @@ WebOSWindow {
             }
 
             /*
-             * Tear the call screen down whether or not the window has come up
-             * yet. show() is asynchronous, so a call that ends as fast as it
-             * started gets here while the window is still on its way -- and
-             * gating this on being visible left the dead call screen on the
-             * stack, to be put on screen a moment later with no call behind
-             * it and no way back to the tabs.
+             * The call screen stays up a second saying "Ended", as 2.2.4's did
+             * (ActiveCall.DISCONNECTED_WAIT), so a call the other side ended
+             * does not just vanish. Only the call screen on show: anywhere
+             * else, or with the window not up, it goes at once.
              */
-            if (hideWindowWhenCallEnds)
-                phoneWindowId.hide();
-
-            tabView.resetDialer();
-            stackView.pop(null);
-
-            // A handset's Phone tab is the keypad, so finishing a call goes
-            // back to it; the tab view puts the keys up itself once that tab
-            // is the one showing. Through the loader's item: the loader
-            // carries none of this itself, and asking it silently answers
-            // undefined rather than failing.
-            if (tabView.item && tabView.item.phoneUi)
-                tabView.item.showContacts();
-            // Guarded: this handler still has work to do after it, and a
-            // throw here would skip the rest of the cleanup. Not gated on the
-            // alert being visible: a window the shell has taken off screen (it
-            // used to close every alert on a tap outside, the lock screen
-            // hides them) still holds the ended call, and kept it for the
-            // next one, which then never showed.
-            if (incomingCallAlertWindow)
-                incomingCallAlertWindow.dismiss();
-            currentContact.lineId = "";
+            var page = stackView.currentItem as ActiveCallPage;
+            if (page && phoneWindowId.visible) {
+                page.ended = true;
+                endedCallScreen.restart();
+                return;
+            }
+            phoneWindowId._closeCallScreen();
         }
+    }
+
+    Timer {
+        id: endedCallScreen
+        objectName: "endedCallScreen"
+        interval: 1000
+        onTriggered: phoneWindowId._closeCallScreen()
+    }
+
+    /// Takes down a call screen still saying "Ended", for a call that has come
+    /// meanwhile.
+    function _finishEndedCallScreen() {
+        if (!endedCallScreen.running)
+            return;
+        endedCallScreen.stop();
+        _closeCallScreen();
+    }
+
+    /// The last call is over: back from the call screen to the tabs.
+    function _closeCallScreen() {
+        endedCallScreen.stop();
+        /*
+         * Tear the call screen down whether or not the window has come up
+         * yet. show() is asynchronous, so a call that ends as fast as it
+         * started gets here while the window is still on its way -- and
+         * gating this on being visible left the dead call screen on the
+         * stack, to be put on screen a moment later with no call behind
+         * it and no way back to the tabs.
+         */
+        if (hideWindowWhenCallEnds)
+            phoneWindowId.hide();
+
+        tabView.resetDialer();
+        stackView.pop(null);
+
+        // A handset's Phone tab is the keypad, so finishing a call goes
+        // back to it; the tab view puts the keys up itself once that tab
+        // is the one showing. Through the loader's item: the loader
+        // carries none of this itself, and asking it silently answers
+        // undefined rather than failing.
+        if (tabView.item && tabView.item.phoneUi)
+            tabView.item.showContacts();
+        // Guarded: this handler still has work to do after it, and a
+        // throw here would skip the rest of the cleanup. Not gated on the
+        // alert being visible: a window the shell has taken off screen (it
+        // used to close every alert on a tap outside, the lock screen
+        // hides them) still holds the ended call, and kept it for the
+        // next one, which then never showed.
+        if (incomingCallAlertWindow)
+            incomingCallAlertWindow.dismiss();
+        currentContact.lineId = "";
     }
 
     // Something went wrong placing a call, or a connected call dropped.
@@ -557,6 +635,7 @@ WebOSWindow {
 
     function activeCallDialog(voiceCall) {
         console.log("Showing Active Call Dialog")
+        _finishEndedCallScreen();
 
         // The call can be gone already: a dial that fails at once reports
         // itself placed and ended in the same turn. Opening the call screen
