@@ -282,6 +282,52 @@ Item {
             verify(!phone.callEndWasSeen("0600000006"));
         }
 
+        // What main.qml asks when the wrapper says a call ended.
+        function bannerDueAtEachEnd() {
+            var due = [];
+            wrapper.callEnded.connect(function(call) {
+                due.push(!phone.callEndWasSeen(call.lineId));
+            });
+            return due;
+        }
+
+        /// The reason first and the end after, as imsd sends them: the banner
+        /// is decided before the window notes the end.
+        function endWithTheReasonFirst(call) {
+            wrapper._callEnds.reasonReported(call.lineId, "remote");
+            network.end(call);
+        }
+
+        /// A call that rang out in the card left its note behind (no banner
+        /// is asked for a missed call); a call to the same number half a
+        /// minute later, ended on the call screen, got the banner (hammerhead,
+        /// 5 Dec 2026).
+        function test_aMissedCallsNoteDoesNotDecideTheNextCall() {
+            phone.visible = true;
+            phone.requestActivate();
+            tryVerify(function() { return phone.active; }, 2000);
+            var missed = network.ring("0600000008");
+            network.end(missed);
+            var due = bannerDueAtEachEnd();
+            var ended = talking("0600000008");
+            endWithTheReasonFirst(ended);
+            compare(due, [ false ], "a banner over the call screen");
+        }
+
+        /// Decided before the end was noted, the note must not outlive it: the
+        /// next call to the number, ended out of sight, does get its banner.
+        function test_aDecidedEndLeavesNothingForTheNextCall() {
+            var due = bannerDueAtEachEnd();
+            var first = talking("0600000009");
+            endWithTheReasonFirst(first);
+            var second = talking("0600000009");
+            var other = createTemporaryObject(otherComponent, root);
+            other.requestActivate();
+            tryVerify(function() { return !phone.active; }, 2000);
+            endWithTheReasonFirst(second);
+            compare(due, [ false, true ]);
+        }
+
         /// What the banner hangs on: the wrapper says the call ended.
         function test_theWrapperSaysTheCallEnded() {
             var ended = talking("0600000007");

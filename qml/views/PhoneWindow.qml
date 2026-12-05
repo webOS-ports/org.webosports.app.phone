@@ -109,28 +109,51 @@ WebOSWindow {
         || (!!lockedCallWindow && lockedCallWindow.visible)
 
     /*
-     * Whether the call screen was in front when each call ended, by line.
-     * Why a call ended can come a moment after it did (CallEndClassifier
-     * waits for the reason), when the screen has changed; asked then, this
-     * answers for the moment of the end. Entries go after a few seconds.
+     * Whether the call screen was in front when each call ended, by line,
+     * for the "Call ended" banner. The banner is decided when the wrapper says
+     * the call ended the ordinary way. That comes after the end reaches this
+     * window when the reason comes late (the classifier waits for it), and the
+     * screen may have changed by then: the end notes what it was. When the
+     * reason came first, as imsd sends it, it comes before, and the screen is
+     * still as it was.
+     *
+     * A note is used once, and is gone when a new call with the number starts
+     * (or after _endNoteMs): a call that ended with no banner to decide
+     * (missed, declined, dropped), or whose banner was decided before its end
+     * got here, leaves its note, and a later call to the same number must not
+     * take it for its own (a call ended on the call screen got the banner from
+     * a missed call's note half a minute before; hammerhead, 5 Dec 2026).
      */
     property var _endsSeen: ({})
+    readonly property int _endNoteMs: 3000
 
-    function _noteCallEnd(voiceCall) {
-        var now = Date.now();
+    function _pruneEndNotes() {
+        var oldest = Date.now() - _endNoteMs;
         for (var lineId in _endsSeen) {
-            if (now - _endsSeen[lineId].at > 5000)
+            if (_endsSeen[lineId].at < oldest)
                 delete _endsSeen[lineId];
         }
-        _endsSeen[String(voiceCall.lineId)] = { seen: callScreenInFront, at: now };
+    }
+
+    function _noteCallEnd(voiceCall) {
+        _pruneEndNotes();
+        _endsSeen[String(voiceCall.lineId)] = { seen: callScreenInFront, at: Date.now() };
+    }
+
+    /// A new call with `lineId` starts: what was noted for the last one's end
+    /// is not this call's.
+    function _forgetCallEnd(lineId) {
+        delete _endsSeen[String(lineId)];
     }
 
     /// Whether the user saw the call with `lineId` end: the call screen was in
-    /// front when it ended or, the end not yet noted, is now.
+    /// front when it ended or, the end not yet here, is now.
     function callEndWasSeen(lineId) {
-        var noted = _endsSeen[String(lineId)];
+        _pruneEndNotes();
+        lineId = String(lineId);
+        var noted = _endsSeen[lineId];
         if (noted) {
-            delete _endsSeen[String(lineId)];
+            delete _endsSeen[lineId];
             return noted.seen;
         }
         return callScreenInFront;
@@ -268,6 +291,7 @@ WebOSWindow {
         function onIncomingCall(voiceCall) {
             // A call coming in while the last one's screen says "Ended".
             phoneWindowId._finishEndedCallScreen();
+            phoneWindowId._forgetCallEnd(voiceCall.lineId);
             currentContact.lineId = voiceCall.lineId;
 
             if(voiceCall) {
@@ -302,6 +326,7 @@ WebOSWindow {
         }
 
         function onOutgoingCall(voiceCall) {
+            phoneWindowId._forgetCallEnd(voiceCall.lineId);
             currentContact.lineId = voiceCall.lineId;
             console.log("Outgoing Call Status: ",voiceCall.status)
 
