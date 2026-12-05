@@ -102,6 +102,9 @@ Item {
     /// A connected call went away without either side hanging up. `reason`
     /// keys into CallMessages.droppedCall.
     signal callDropped(var voiceCall, string reason);
+    /// A call ended the ordinary way (CallEndClassifier.ended): neither
+    /// dropped nor failed nor declined, busy or unanswered.
+    signal callEnded(var voiceCall);
     /// The far side of a messaging call started video: ask the user (legacy
     /// "Switch to video?").
     signal videoRequested(var voiceCall);
@@ -955,6 +958,7 @@ Item {
         onFailed: (call) => root.dialFailed(call.lineId, "callfailed")
         onNotTaken: (call, reason) => root.callNotTaken(call.lineId, reason)
         onDropped: (call, reason) => root.callDropped(call, reason)
+        onEnded: (call) => root.callEnded(call)
     }
 
     Loader {

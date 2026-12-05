@@ -35,6 +35,13 @@ var callStateHold = qsTr("On hold");
 var callStateIncoming = qsTr("Incoming");
 var callStateWaiting = qsTr("Call waiting");
 var callStateActive = qsTr("Active");
+
+// The banner for a call that ended while the call screen was not in front
+// (2.2.4's CallSynergizer.announceDisconnectNormal).
+var callEndedWith = qsTr("Call with %1 ended");
+var callEndedNoName = qsTr("Call ended");
+var conferenceCallEnded = qsTr("Conference call ended");
+
 // The video call header (shared/activecall/VideoCall.js) until the picture comes.
 var videoStateStarting = qsTr("Starting Video...");
 

@@ -204,6 +204,16 @@ WebOSWindow {
         onMissedCall: (lineId, displayName) => missedCallAlertId.showMissedCall(lineId, displayName)
     }
 
+    // A call that ended the ordinary way while the user was not looking at it
+    // gets 2.2.4's "Call with ... ended" banner.
+    Connections {
+        target: voiceCallMgrWrapperId
+        function onCallEnded(voiceCall) {
+            if (!phoneWindow.callEndWasSeen(voiceCall.lineId))
+                notificationManagerId.notifyCallEnded(voiceCall);
+        }
+    }
+
     /* models */
     ContactsModel {
         id: personListModelId

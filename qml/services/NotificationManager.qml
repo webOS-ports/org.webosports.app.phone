@@ -23,9 +23,10 @@ import LuneOS.Service 1.0
 import "../model"
 import "IncomingCallsService.js" as IncomingCallsService
 import "CallMessages.js" as CallMessages
+import "PhoneNumberUtils.js" as PhoneNumberUtils
 
 /**
- * Missed-call and voicemail notifications.
+ * Missed-call, call-ended and voicemail notifications.
  *
  * The legacy app posted these onto the webOS dashboard from
  * phonePopups/sources/MissedCall.js; on LuneOS the equivalent is a toast from
@@ -75,6 +76,41 @@ Item {
                      { title: CallMessages.missedCallTitle,
                        iconUrl: "/usr/palm/applications/" + appId
                                 + "/qml/views/images/phone/notification-large-missed.png" });
+    }
+
+    /*
+     * A call ended the ordinary way while the call screen was not in front:
+     * 2.2.4's announceDisconnectNormal banner. "Call with <name> ended", the
+     * name being the contact's or, without one, the number as it is shown;
+     * "Call ended" when there is not even a number; "Conference call ended"
+     * once for a conference, whose calls end one after the other. No sound,
+     * as legacy's banner had none. Answers the payload posted, if any.
+     */
+    property real _conferenceEndedAt: 0
+    readonly property int _conferenceEndWindowMs: 3000
+
+    function notifyCallEnded(call) {
+        if (!call)
+            return undefined;
+
+        var message;
+        if (call.isMultiparty) {
+            var now = Date.now();
+            if (now - _conferenceEndedAt < _conferenceEndWindowMs)
+                return undefined;
+            _conferenceEndedAt = now;
+            message = CallMessages.conferenceCallEnded;
+        } else {
+            var lineId = String(call.lineId || "");
+            var name = _displayNameFor(lineId);
+            if (name.length === 0 && lineId.length > 0)
+                name = PhoneNumberUtils.formatForDisplay(lineId,
+                                                         contacts ? contacts.countryCode : "US", false);
+            message = name.length > 0 ? CallMessages.callEndedWith.arg(name)
+                                      : CallMessages.callEndedNoName;
+        }
+
+        return _createToast(message, { id: appId, params: {} });
     }
 
     /// `silent`: the count did not bring anything new. Answers the payload
