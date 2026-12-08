@@ -214,6 +214,21 @@ BasePage {
     }
 
     /**
+     * The grey line under the number: "Conference call" when the other end
+     * made this call part of a conference it hosts (ours is shown as
+     * conferenceOnly instead), then the network it goes over.
+     */
+    readonly property string detailLabel: {
+        var parts = [];
+        if (selectedCall && selectedCall.isRemoteMultiparty === true
+                && !selectedCall.isMultiparty)
+            parts.push(CallMessages.conferenceCall);
+        if (serviceLabel.length > 0)
+            parts.push(serviceLabel);
+        return parts.join(" \u00b7 ");
+    }
+
+    /**
      * The header's "change to video" button, as 2.2.4's GlassCallHeader:
      * shown for a single messaging call whose account declares a video format
      * (SingleLineSingleCall.videoSupported), not once the call shows video.
@@ -397,8 +412,9 @@ BasePage {
                         elide: Text.ElideRight
                         color: '#999999'
                         font.pixelSize: Units.gu(1.4)
+                        objectName: "callDetail"
                         visible: !root.conferenceOnly && text.length > 0
-                        text: root.serviceLabel
+                        text: root.detailLabel
                     }
                 }
             }
@@ -639,6 +655,13 @@ BasePage {
                                   ? CallMessages.callStateEnded
                               : root.selectedCall && root.selectedCall.status === VoiceCall.STATUS_HELD
                                   ? CallMessages.callStateHold
+                              // Held at the far end: the call is still active
+                              // here, so it would otherwise just keep counting.
+                              // Not our own conference, which times itself.
+                              : !root.conferenceOnly
+                                  && root.selectedCall && root.selectedCall.status === VoiceCall.STATUS_ACTIVE
+                                  && root.selectedCall.isRemoteHeld === true
+                                  ? CallMessages.callStateRemoteHold
                               : root.conferenceOnly
                                   ? PhoneNumberUtils.formatDuration(CallLines.duration(root.lines[0]))
                               : root.selectedCall

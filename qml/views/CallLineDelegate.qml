@@ -113,11 +113,24 @@ Item {
         return callTransports.labelFor(provider).toUpperCase();
     }
 
+    /// As ActiveCallPage.detailLabel: "Conference call" for a call the other
+    /// end made part of its conference, then the service.
+    readonly property string detailLabel: {
+        var parts = [];
+        if (voiceCall && !conference && voiceCall.isRemoteMultiparty === true)
+            parts.push(CallMessages.conferenceCall);
+        if (serviceLabel.length > 0)
+            parts.push(serviceLabel);
+        return parts.join(" \u00b7 ");
+    }
+
     readonly property string stateText: {
         if (!voiceCall) return "";
 
         switch (voiceCall.status) {
         case VoiceCall.STATUS_ACTIVE:
+            if (!conference && voiceCall.isRemoteHeld === true)
+                return CallMessages.callStateRemoteHold;
             return PhoneNumberUtils.formatDuration(lineDuration);
         case VoiceCall.STATUS_HELD:       return CallMessages.callStateHold;
         case VoiceCall.STATUS_DIALING:
@@ -177,8 +190,9 @@ Item {
                 Text {
                     color: appTheme.serviceTextColor
                     font.pixelSize: FontUtils.sizeToPixels("medium")
-                    text: callLine.serviceLabel
-                    visible: callLine.serviceLabel.length > 0
+                    objectName: "lineDetail"
+                    text: callLine.detailLabel
+                    visible: callLine.detailLabel.length > 0
                 }
             }
 
@@ -188,6 +202,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 color: appTheme.primaryTextColor
                 font.pixelSize: FontUtils.sizeToPixels("medium")
+                objectName: "lineState"
                 text: callLine.stateText
             }
         }

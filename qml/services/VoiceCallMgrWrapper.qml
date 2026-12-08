@@ -909,6 +909,7 @@ Item {
             isMultiparty: voiceCall.isMultiparty,
             isForwarded: voiceCall.isForwarded,
             isRemoteHeld: voiceCall.isRemoteHeld,
+            isRemoteMultiparty: voiceCall.isRemoteMultiparty === true,
             // an internet call's end cause (SynergyCall), "" for a cellular one
             disconnectCause: voiceCall.disconnectCause || ""
         };

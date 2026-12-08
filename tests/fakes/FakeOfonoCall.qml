@@ -34,6 +34,7 @@ QtObject {
     property bool isMultiparty: false
     property bool isForwarded: false
     property bool isRemoteHeld: false
+    property bool isRemoteMultiparty: false
     property date startedAt: new Date()
     property int duration: 0
     // What a SynergyCall carries at its end (disconnectDetails.cause); a

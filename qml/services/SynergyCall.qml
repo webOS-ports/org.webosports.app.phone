@@ -56,6 +56,8 @@ QtObject {
     property bool isMultiparty: false
     property bool isForwarded: false
     property bool isRemoteHeld: false
+    /// The other end made the call part of a conference it hosts.
+    property bool isRemoteMultiparty: false
     /// Why the connector says the call ended (its line's
     /// disconnectDetails.cause): "rejected", "busy", "missed", "normal", ...
     /// Set before the status turns disconnected. Empty while the call is up.
