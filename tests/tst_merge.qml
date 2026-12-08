@@ -280,6 +280,55 @@ Item {
             compare(lines().length, 1);
         }
 
+        function test_aConferenceOverWifiCannotSplit() {
+            var calls = conference();
+            calls.forEach(function(call) { call.bearer = "iwlan"; });
+            wrapper.callsRevision++;
+
+            verify(wrapper.hasConference);
+            verify(!wrapper.hasHeldCall);
+            verify(wrapper.conferenceOverWifi);
+            verify(!wrapper.canSplit, "a conference over Wi-Fi has no private call");
+
+            // over the cellular network it still can
+            calls.forEach(function(call) { call.bearer = "cellular"; });
+            wrapper.callsRevision++;
+            verify(!wrapper.conferenceOverWifi);
+            verify(wrapper.canSplit);
+        }
+
+        function test_aWifiCallBesideTheConferenceLeavesSplitAlone() {
+            var calls = conference();
+            calls.forEach(function(call) { call.bearer = "cellular"; });
+            var waiting = network.wait("0612345678");
+            waiting.bearer = "iwlan";
+            wrapper.callsRevision++;
+
+            verify(!wrapper.conferenceOverWifi, "only the conference's own calls count");
+            verify(wrapper.canSplit);
+        }
+
+        function test_aConferenceOverWifiStillDropsOnePerson() {
+            var calls = conference();
+            calls.forEach(function(call) { call.bearer = "iwlan"; });
+            wrapper.callsRevision++;
+
+            var page = createTemporaryObject(pageComponent, root, {
+                voiceCallMgrWrapper: wrapper, appTheme: theme, voiceCall: wrapper.conferenceCall()
+            });
+            verify(page.conferenceOnly);
+            var members = findChild(page, "conferenceMembers");
+            verify(members !== null);
+            verify(!members.canPrivate, "no private call to offer");
+            var split = findChild(page, "splitButton");
+            verify(split !== null);
+            verify(!split.visible);
+
+            // hanging up on one person releases that call alone
+            members.hangupRequested(calls[0]);
+            compare(sent(), "AT+CHLD=1" + calls[0].index);
+        }
+
         function test_noSplitWithACallOnHold() {
             conference();
             network.wait("0612345678").answer();

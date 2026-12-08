@@ -35,6 +35,8 @@ QtObject {
     property bool isForwarded: false
     property bool isRemoteHeld: false
     property bool isRemoteMultiparty: false
+    /// oFono's Bearer: "cellular", "iwlan" or "unknown"
+    property string bearer: "unknown"
     property date startedAt: new Date()
     property int duration: 0
     // What a SynergyCall carries at its end (disconnectDetails.cause); a

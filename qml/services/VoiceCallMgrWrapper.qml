@@ -366,9 +366,19 @@ Item {
         return allCallsList.filter(function(call) { return call.isMultiparty; }).length;
     }
     readonly property bool canMerge: canSwap && conferenceSize < maxConferenceSize
+    /// A conference over Wi-Fi is luneos-imsd's, on the operator's conference
+    /// server (3GPP TS 24.147): one of its people can be hung up on, and the
+    /// rest stay, but none can be taken aside into a private call. oFono
+    /// refuses PrivateChat for it.
+    readonly property bool conferenceOverWifi: {
+        callsRevision;
+        return allCallsList.some(function(call) {
+            return call.isMultiparty && call.bearer === "iwlan";
+        });
+    }
     /// oFono's PrivateChat refuses with any call on hold, and legacy's extract
     /// was off unless the conference was the active line.
-    readonly property bool canSplit: hasConference && !hasHeldCall
+    readonly property bool canSplit: hasConference && !hasHeldCall && !conferenceOverWifi
     readonly property bool canAddCall: callCount > 0 && callCount < 2 && hasActiveCall
     readonly property bool canHangupAll: callCount > 1
 
