@@ -160,6 +160,20 @@ Item {
             verify(wrapper.canSplit);
         }
 
+        function test_anImsConferenceCannotBeSplit() {
+            var calls = conference();
+            verify(wrapper.canSplit);
+            calls[0].isIms = true;
+            calls[1].isIms = true;
+            verify(wrapper.hasImsConference);
+            verify(!wrapper.canSplit, "oFono can't split an IMS conference");
+
+            // A call over IMS that isn't in the conference doesn't matter
+            calls[0].isIms = false;
+            calls[1].isIms = false;
+            verify(wrapper.canSplit);
+        }
+
         function test_aThirdCallCanJoinTheConference() {
             conference();
             var third = network.wait("0612345678");

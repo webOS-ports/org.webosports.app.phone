@@ -34,6 +34,8 @@ QtObject {
     property bool isMultiparty: false
     property bool isForwarded: false
     property bool isRemoteHeld: false
+    // VoiceCallHandler::isIms: carried over IMS (VoLTE, Wi-Fi calling)
+    property bool isIms: false
     property bool isRemoteMultiparty: false
     property date startedAt: new Date()
     property int duration: 0

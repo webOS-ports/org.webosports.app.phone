@@ -366,9 +366,16 @@ Item {
         return allCallsList.filter(function(call) { return call.isMultiparty; }).length;
     }
     readonly property bool canMerge: canSwap && conferenceSize < maxConferenceSize
+    /// A conference over IMS (VoLTE, Wi-Fi calling) can't be split: the modem
+    /// has no request for it and oFono refuses, and Android doesn't offer it
+    /// either (TelephonyConnection: never for a call that was IMS).
+    readonly property bool hasImsConference: {
+        callsRevision;
+        return allCallsList.some(function(call) { return call.isMultiparty && call.isIms === true; });
+    }
     /// oFono's PrivateChat refuses with any call on hold, and legacy's extract
     /// was off unless the conference was the active line.
-    readonly property bool canSplit: hasConference && !hasHeldCall
+    readonly property bool canSplit: hasConference && !hasHeldCall && !hasImsConference
     readonly property bool canAddCall: callCount > 0 && callCount < 2 && hasActiveCall
     readonly property bool canHangupAll: callCount > 1
 
