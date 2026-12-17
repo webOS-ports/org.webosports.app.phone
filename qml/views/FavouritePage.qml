@@ -371,7 +371,7 @@ BasePage {
     }
 
     function _viewContact(personId) {
-        _launch("com.palm.app.contacts", { personId: personId });
+        _launch("com.palm.app.contacts", { launchType: "showPerson", id: personId });
     }
 
     function _addFavourite() {

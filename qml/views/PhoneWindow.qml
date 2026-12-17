@@ -209,10 +209,11 @@ WebOSWindow {
      * Navigation, driven both by the tabs and by launch parameters coming from
      * other apps (see LaunchActionHandler).
      */
-    function showDialpad() {
+    /// `number`, if given, is filled in for the user to call.
+    function showDialpad(number) {
         show();
         stackView.pop(null);
-        if (tabView.item) tabView.item.showDialer();
+        if (tabView.item) tabView.item.showDialer(number);
     }
 
     function showCallLog() {

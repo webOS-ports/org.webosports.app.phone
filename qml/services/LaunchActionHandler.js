@@ -56,6 +56,24 @@ function handle(params, services) {
     return true;
 }
 
+/**
+ * The number in a tel: URL ("tel:%2B31205550101"), "" for anything else. Only
+ * the characters of a dial string are kept, and the parameters after the
+ * number (";ext=", ";phone-context=") are not part of it.
+ */
+function telNumber(target) {
+    var match = /^tel:(?:\/\/)?([^;?]*)/i.exec(String(target || ""));
+    if (!match)
+        return "";
+    var number;
+    try {
+        number = decodeURIComponent(match[1]);
+    } catch (e) {
+        return "";
+    }
+    return number.split(";")[0].replace(/[^0-9+*#,pPwW]/g, "");
+}
+
 /// True when the action should be carried out without bringing the app forward.
 function isBackgroundAction(action) {
     return ["answer", "reject", "swap", "merge", "extract", "dtmf"].indexOf(

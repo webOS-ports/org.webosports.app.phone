@@ -140,10 +140,10 @@ Item {
             height: appTheme.drawerCallRowHeight
 
             property date _timestamp: new Date(model.timestamp)
-            property var _remotePerson: (model.type !== "outgoing") ? model.from
-                                                                    : (Array.isArray(model.to) ? model.to[0] : model.to.get(0))
+            property var _remotePerson: ((model.type !== "outgoing") ? model.from
+                                                                     : PhoneNumberUtils.asArray(model.to)[0]) || ({})
             property string _service: callGroupDetailsId._prefixLabelFor(_remotePerson)
-            property string _number: LibPhoneNumber.formatPhoneNumberForDisplay(_remotePerson.addr,
+            property string _number: LibPhoneNumber.formatPhoneNumberForDisplay(_remotePerson.addr || "",
                                                                                 contacts.countryCode)
             /// The account this particular call went over, so tapping it back
             /// reaches the same place -- a group can hold calls over several.
@@ -379,11 +379,11 @@ Item {
     }
 
     function viewContact(personId) {
-        _launch("com.palm.app.contacts", { personId: personId });
+        _launch("com.palm.app.contacts", { launchType: "showPerson", id: personId });
     }
 
     function addToContacts(phoneNumber) {
-        _launch("com.palm.app.contacts", { newContact: { phoneNumbers: [ { value: phoneNumber, type: "type_mobile" } ] } });
+        _launch("com.palm.app.contacts", { launchType: "newContact", contact: { phoneNumbers: [ { value: phoneNumber, type: "type_mobile" } ] } });
     }
 
     function _launch(appId, params) {
