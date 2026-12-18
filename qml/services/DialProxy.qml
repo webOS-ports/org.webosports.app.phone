@@ -20,6 +20,7 @@ import QtQuick 2.0
 import LuneOS.System 1.0
 
 import "DialStringParser.js" as DialStringParser
+import "PhoneNumberUtils.js" as PhoneNumberUtils
 
 /**
  * Decides which transport a call goes over.
@@ -37,6 +38,11 @@ Item {
 
     property CallTransports callTransports
     property TelephonyManager telephonyManager
+    /// The home region, e.g. "NL": a number of this country is domestic
+    /// however it is written.
+    property string countryCode: ""
+    /// Stands in for PhoneNumberUtils.normalize() in the tests.
+    property var normalizer: null
 
     /// The user has to pick a transport before this call can be placed.
     /// `callData` is { address, video, audio, personId, isInternational }.
@@ -117,25 +123,8 @@ Item {
         return false;
     }
 
-    // "International" means a country code the SIM's own country does not match.
-    // Without a SIM to compare against, a leading + or 00 is the best we can do.
     function _isInternational(address) {
-        var normalized = String(address).replace(/[\s()\-.]/g, "");
-        if (normalized.indexOf("+") !== 0 && normalized.indexOf("00") !== 0)
-            return false;
-
-        var homeCode = _homeCountryCode();
-        if (homeCode.length === 0)
-            return true;
-
-        var prefix = normalized.indexOf("+") === 0 ? normalized.slice(1) : normalized.slice(2);
-        return prefix.indexOf(homeCode) !== 0;
-    }
-
-    function _homeCountryCode() {
-        // The MCC identifies the SIM's country; the dialling code cannot be
-        // derived from it here, so only an explicit country code is compared.
-        return "";
+        return PhoneNumberUtils.isInternational(address, countryCode, normalizer);
     }
 
     function _onPreferences(preferences) {

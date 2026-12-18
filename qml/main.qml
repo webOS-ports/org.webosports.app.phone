@@ -54,7 +54,7 @@ WebOSWindow {
         dialHandler: dialHandlerId,
         voiceCallManager: voiceCallMgrWrapperId,
         ui: {
-            showDialpad: function() { phoneWindow.showDialpad(); },
+            showDialpad: function(number) { phoneWindow.showDialpad(number); },
             showCallLog: function() { phoneWindow.showCallLog(); },
             showFavorites: function() { phoneWindow.showFavorites(); },
             showActiveCall: function(force) { phoneWindow.showActiveCall(force); },
@@ -95,6 +95,14 @@ WebOSWindow {
         // service to call over too, as the legacy launch did.
         if (params.address) {
             dialHandlerId.dial(params.address, params.transport, params.video === true);
+            return;
+        }
+
+        // A tel: link. Any web page can open one, so it only fills in the
+        // dialpad: the user places the call.
+        var number = LaunchActionHandler.telNumber(params.target);
+        if (number.length > 0) {
+            phoneWindow.showDialpad(number);
             return;
         }
 
@@ -149,6 +157,7 @@ WebOSWindow {
     DialProxy {
         id: dialProxyId
         callTransports: callTransportsId
+        countryCode: voiceCallMgrWrapperId.countryCode
         telephonyManager: telephonyManagerId
     }
 

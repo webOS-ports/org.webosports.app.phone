@@ -175,15 +175,56 @@ function personDisplayName(person) {
 
     var lists = ["emails", "ims", "phoneNumbers"];
     for (var i = 0; i < lists.length; ++i) {
-        var list = person[lists[i]];
-        var count = list ? (list.length !== undefined ? list.length : list.count) : 0;
-        if (count > 0) {
-            var entry = Array.isArray(list) ? list[0] : list.get(0);
-            if (entry && entry.value) return entry.value;
-        }
+        var entry = asArray(person[lists[i]])[0];
+        if (entry && entry.value) return entry.value;
     }
 
     return qsTr("[No Name Available]");
+}
+
+/**
+ * The entries of a list, as a plain array whatever shape it arrived in.
+ *
+ * A list on a db8 record is a QVariantList on the device: it indexes with []
+ * and has a length, but Array.isArray() is false for it and it has no get().
+ * A list inside a ListModel row is a model, with count and get(). Test data
+ * holds plain arrays.
+ */
+function asArray(list) {
+    if (!list) return [];
+    if (Array.isArray(list)) return list;
+
+    var hasGet = typeof list.get === "function";
+    var count = hasGet && typeof list.count === "number" ? list.count : list.length;
+    var result = [];
+    for (var i = 0; i < count; ++i)
+        result.push(hasGet ? list.get(i) : list[i]);
+    return result;
+}
+
+/**
+ * Whether a number is in another country than `countryCode`, the home region
+ * ("NL"). "+31 6 ..." is not, at home in the Netherlands: the country code
+ * alone says nothing. The number's national part, read as a number of the
+ * home region, has to come out as the same number.
+ *
+ * A number that cannot be parsed counts as international when it is written
+ * as one. `normalizer` stands in for normalize() in the tests.
+ */
+function isInternational(number, countryCode, normalizer) {
+    var normalizeWith = normalizer || normalize;
+    var plain = String(number || "").replace(/[\s()\-.\/]/g, "");
+    if (plain.indexOf("+") !== 0 && plain.indexOf("00") !== 0)
+        return false;
+    if (!countryCode)
+        return true;
+
+    // Normalised is "+-<country>-<leading digits>-<rest>-", written backwards.
+    var normalized = normalizeWith(plain, countryCode);
+    var parts = /^\+-(\d+)-(\d*)-(\d+)-/.exec(normalized.split("").reverse().join(""));
+    if (!parts)
+        return true;
+    return normalizeWith(parts[2] + parts[3], countryCode) !== normalized;
 }
 
 /// The number to dial for a person: the one flagged primary, else the first.
@@ -191,19 +232,12 @@ function primaryPhoneNumber(person) {
     if (!person || !person.phoneNumbers)
         return "";
 
-    var list = person.phoneNumbers;
-    var count = (list.length !== undefined) ? list.length : list.count;
+    var list = asArray(person.phoneNumbers);
 
-    for (var i = 0; i < count; ++i) {
-        var entry = Array.isArray(list) ? list[i] : list.get(i);
-        if (entry && entry.primary)
-            return entry.value;
+    for (var i = 0; i < list.length; ++i) {
+        if (list[i] && list[i].primary)
+            return list[i].value;
     }
 
-    if (count > 0) {
-        var first = Array.isArray(list) ? list[0] : list.get(0);
-        if (first) return first.value;
-    }
-
-    return "";
+    return list[0] ? list[0].value : "";
 }

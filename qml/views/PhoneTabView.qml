@@ -108,9 +108,12 @@ Item {
     }
 
     /// Opens the Phone tab and its dialpad, which is what a dial request means.
-    function showDialer() {
+    /// `number`, if given, is filled in for the user to call.
+    function showDialer(number) {
         currentIndex = _stackIndexOf("phone");
         dialpadOverlay.open();
+        if (number)
+            dialpadOverlay.contentItem.setContact("", number);
     }
     /*
      * The app menu, owned by the view rather than by the button that opens it

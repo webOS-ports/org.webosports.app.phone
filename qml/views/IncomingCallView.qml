@@ -172,7 +172,7 @@ Item {
             anchors.fill: parent
             enabled: callerBox.known
             onClicked: launcher.launch("com.palm.app.contacts",
-                                       { personId: root.currentContact.personId }, undefined,
+                                       { launchType: "showPerson", id: root.currentContact.personId }, undefined,
                                        function(error) { console.log("Could not open the contact: " + error); })
         }
     }

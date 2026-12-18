@@ -821,7 +821,7 @@ BasePage {
         if (root.lockedMode)
             return;
         launcher.launch("com.palm.app.contacts",
-                        { newContact: { phoneNumbers: [ { value: address } ] } }, undefined,
+                        { launchType: "newContact", contact: { phoneNumbers: [ { value: address } ] } }, undefined,
                         function(error) { console.log("Could not open Contacts: " + error); });
     }
 
