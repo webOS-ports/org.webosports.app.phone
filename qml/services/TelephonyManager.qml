@@ -21,6 +21,7 @@ import QtQml 2.2
 import QtQml.Models 2.2
 
 import QOfono 0.2
+import org.nemomobile.ofono 1.0
 import LuneOS.Service 1.0
 
 import "ServiceLabels.js" as ServiceLabels
@@ -155,9 +156,9 @@ Item {
             if (other)
                 names[other.modemPath] = { sim: other.simName, network: other.networkName };
         }
-        if (modemManager.defaultModem)
-            names[modemManager.defaultModem] = { sim: serviceProviderName, network: networkName };
-        return ServiceLabels.cellularOperatorName(providerId, modemManager.defaultModem, names);
+        if (telephonyManager.voiceModemPath)
+            names[telephonyManager.voiceModemPath] = { sim: serviceProviderName, network: networkName };
+        return ServiceLabels.cellularOperatorName(providerId, telephonyManager.voiceModemPath, names);
     }
 
     /**
@@ -165,7 +166,23 @@ Item {
      **/
 
     function getModemPath() {
-        return modemManager.defaultModem
+        return telephonyManager.voiceModemPath
+    }
+
+    /**
+     * The modem calls go out on, and whose SIM and network this facade
+     * reports: oFono's default voice modem. With two SIM slots that is the
+     * SIM chosen for calls, which need not be the first slot: an eSIM alone
+     * in the second slot leaves /ril_0 empty, and a call dialled there fails
+     * at once (RCM_E_SUBSCRIPTION_NOT_AVAILABLE on a Pixel 6a). Until oFono's
+     * modem manager answers, and on an oFono without one, the first modem.
+     */
+    readonly property string voiceModemPath: slotManager.valid && slotManager.defaultVoiceModem !== ""
+                                             ? slotManager.defaultVoiceModem : modemManager.defaultModem
+
+    OfonoModemManager {
+        id: slotManager
+        onDefaultVoiceModemChanged: console.log("default voice modem: " + slotManager.defaultVoiceModem)
     }
 
     OfonoManager {
@@ -182,7 +199,7 @@ Item {
 
     OfonoModem {
         id: modem
-        modemPath: modemManager.defaultModem
+        modemPath: telephonyManager.voiceModemPath
 
         onOnlineChanged: console.log("modem->online:" , JSON.stringify(modem.online));
         onPoweredChanged: console.log("modem->powered:" , JSON.stringify(modem.powered));
@@ -190,7 +207,7 @@ Item {
 
     OfonoSimManager {
         id: simManager
-        modemPath: modemManager.defaultModem
+        modemPath: telephonyManager.voiceModemPath
 
         onPresentChanged: console.log("simManager->present:" , JSON.stringify(simManager.present));
         onSubscriberNumbersChanged: console.log("simManager->subscriberNumbers:" , JSON.stringify(simManager.subscriberNumbers));
@@ -208,7 +225,7 @@ Item {
 
     OfonoNetworkRegistration {
         id: netreg
-        modemPath: modemManager.defaultModem
+        modemPath: telephonyManager.voiceModemPath
 
         onStatusChanged: console.log("netreg->status:" , JSON.stringify(netreg.status));
         onNameChanged: console.log("netreg->name:" , JSON.stringify(netreg.name));
@@ -224,7 +241,7 @@ Item {
     Instantiator {
         id: otherModems
         model: (modemManager.modems || []).filter(function(path) {
-            return path !== modemManager.defaultModem;
+            return path !== telephonyManager.voiceModemPath;
         })
         delegate: QtObject {
             required property var modelData
@@ -239,7 +256,7 @@ Item {
 
     OfonoIpMultimediaSystem {
         id: imsReg
-        modemPath: modemManager.defaultModem
+        modemPath: telephonyManager.voiceModemPath
 
         onRegisteredChanged: console.log("ims->registered:" , JSON.stringify(imsReg.registered));
         onVoiceCapableChanged: console.log("ims->voiceCapable:" , JSON.stringify(imsReg.voiceCapable));
@@ -283,7 +300,7 @@ Item {
 
     OfonoMessageWaiting {
         id: messageWaiting
-        modemPath: modemManager.defaultModem
+        modemPath: telephonyManager.voiceModemPath
 
         onVoicemailMailboxNumberChanged: console.log("messageWaiting->voicemail mailbox is set");
         onVoicemailWaitingChanged: console.log("messageWaiting->voicemailWaiting:" , JSON.stringify(messageWaiting.voicemailWaiting));
@@ -293,14 +310,14 @@ Item {
     // the nemo voicecall manager so that non-cellular providers keep working.
     OfonoVoiceCallManager {
         id: ofonoVoiceCallManager
-        modemPath: modemManager.defaultModem
+        modemPath: telephonyManager.voiceModemPath
 
         onEmergencyNumbersChanged: console.log("ofono->emergencyNumbers:" , JSON.stringify(ofonoVoiceCallManager.emergencyNumbers));
     }
 
     OfonoSupplementaryServices {
         id: ofonoUSSD
-        modemPath: modemManager.defaultModem
+        modemPath: telephonyManager.voiceModemPath
 
         onUssdResponse: (response) => telephonyManager.ussdResponse(response);
         onRequestReceived: (message) => telephonyManager.ussdRequest(message);
@@ -325,6 +342,7 @@ Item {
 
     /// Exposed so SupplementaryServices can drive the same modem.
     property alias modemManagerObject: modemManager
+    property alias slotManagerObject: slotManager
     property alias simManagerObject: simManager
     property alias modemObject: modem
     property alias networkRegistrationObject: netreg

@@ -52,6 +52,10 @@ Item {
     /// activeVoiceCall below).
     property var manager: voiceCallManagerId
 
+    /// The oFono modem calls are dialled on (TelephonyManager.voiceModemPath).
+    /// Empty leaves it to the nemo manager, which takes its first provider.
+    property string modemPath: ""
+
     VoiceCallManager {
         id: voiceCallManagerId
     }
@@ -539,7 +543,16 @@ Item {
             console.log("No driver for transport " + target + ", falling back to the modem");
         }
 
-        manager.dial(manager.defaultProviderId, number);
+        // The nemo manager's defaultProviderId is the provider of its
+        // modemPath, or its first provider while that is empty.
+        if (modemPath !== "" && manager.modemPath !== undefined && manager.modemPath !== modemPath)
+            manager.modemPath = modemPath;
+        var provider = manager.defaultProviderId;
+        if (!provider) {
+            console.warn("No call provider for modem " + modemPath + ", cannot dial");
+            return;
+        }
+        manager.dial(provider, number);
     }
 
     /**
