@@ -137,6 +137,7 @@ WebOSWindow {
         id: voiceCallMgrWrapperId
 
         callTransports: callTransportsId
+        modemPath: telephonyManagerId.voiceModemPath
 
         onEndingCall: (voiceCall) => { callHistoryModelId.addEndedCall(voiceCall); }
     }
