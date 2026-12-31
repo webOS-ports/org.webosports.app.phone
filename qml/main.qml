@@ -210,6 +210,7 @@ WebOSWindow {
         telephonyManager: telephonyManagerId
         contacts: personListModelId
         alertSounds: callAlertSoundsId
+        callTransports: callTransportsId
 
         onMissedCall: (lineId, displayName) => missedCallAlertId.showMissedCall(lineId, displayName)
     }

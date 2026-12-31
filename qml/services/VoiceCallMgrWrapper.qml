@@ -914,6 +914,9 @@ Item {
             status: voiceCall.status,
             statusText: voiceCall.statusText,
             lineId:voiceCall.lineId,
+            // the name the call carries (a meeting's title, a connector's
+            // name for the far side), "" for a call that has none
+            displayName: voiceCall.displayName || "",
             startedAt: voiceCall.startedAt,
             // The call counts in seconds, the call log in milliseconds.
             duration: (voiceCall.duration || 0) * 1000,

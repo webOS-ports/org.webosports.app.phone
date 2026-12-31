@@ -49,6 +49,9 @@ Item {
     property TelephonyManager telephonyManager
     property ContactsModel contacts
     property CallAlertSounds alertSounds
+    /// The call services (CallTransports), for the icon of the service a call
+    /// went over. Without it every banner carries the Phone app's icon.
+    property var callTransports: null
 
     readonly property string appId: "org.webosports.app.phone"
 
@@ -81,7 +84,8 @@ Item {
     /*
      * A call ended the ordinary way while the call screen was not in front:
      * 2.2.4's announceDisconnectNormal banner. "Call with <name> ended", the
-     * name being the contact's or, without one, the number as it is shown;
+     * name being the contact's or, without one, the call's own name or, without
+     * that, the number as it is shown;
      * "Call ended" when there is not even a number; "Conference call ended"
      * once for a conference, whose calls end one after the other. No sound,
      * as legacy's banner had none. Answers the payload posted, if any.
@@ -103,6 +107,11 @@ Item {
         } else {
             var lineId = String(call.lineId || "");
             var name = _displayNameFor(lineId);
+            // No contact: the name the call itself carries, as the call
+            // screen shows it. A meeting's line id is its thread id, which
+            // says nothing to the user.
+            if (name.length === 0)
+                name = String(call.displayName || "");
             if (name.length === 0 && lineId.length > 0)
                 name = PhoneNumberUtils.formatForDisplay(lineId,
                                                          contacts ? contacts.countryCode : "US", false);
@@ -110,7 +119,13 @@ Item {
                                       : CallMessages.callEndedNoName;
         }
 
-        return _createToast(message, { id: appId, params: {} });
+        // A call over a messaging service is announced under that service's
+        // icon, as its messages are; a cellular call under the Phone app's.
+        var transport = callTransports && call.providerId
+                ? callTransports.transportFor(call.providerId) : null;
+        var icon = transport ? String(transport.bannerIcon || transport.icon || "") : "";
+        return _createToast(message, { id: appId, params: {} },
+                            icon.length > 0 ? { iconUrl: icon } : undefined);
     }
 
     /// `silent`: the count did not bring anything new. Answers the payload
