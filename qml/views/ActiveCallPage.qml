@@ -90,6 +90,7 @@ BasePage {
     property bool ended: false
     property var _endedLines: []
     property string _endedAddress: ""
+    property string _endedCallName: ""
 
     on_LiveLinesChanged: {
         if (_liveLines.length > 0 && !ended)
@@ -98,6 +99,12 @@ BasePage {
     onFormattedAddressChanged: {
         if (formattedAddress.length > 0 && !ended)
             _endedAddress = formattedAddress;
+    }
+    // The call is out of the list, and its name gone, before the page says
+    // "Ended": only a name is kept, as with the address.
+    onCallNameChanged: {
+        if (callName.length > 0 && !ended)
+            _endedCallName = callName;
     }
     readonly property bool multipleLines: lines.length > 1
     /// A conference and nothing else: 2.x's SingleConferenceCall, the card
@@ -109,6 +116,9 @@ BasePage {
     property var selectedCall: voiceCall
 
     onVoiceCallChanged: {
+        // another call: the name kept for the last one is not its name
+        if (voiceCall && voiceCall !== selectedCall)
+            _endedCallName = "";
         selectedCall = voiceCall;
         // Pointed at a call again: it is not the one that ended.
         if (voiceCall)
@@ -187,6 +197,14 @@ BasePage {
         ? PhoneNumberUtils.formatForDisplay(selectedCall.lineId,
                                             contacts ? contacts.countryCode : "US", false)
         : ""
+    /// The name the call itself carries: what a connector says the far side is
+    /// called. For a call that no contact matches this is all there is to show
+    /// but the address, and a meeting's address is an id nobody can read.
+    readonly property string callName: selectedCall && selectedCall.displayName
+        ? String(selectedCall.displayName).trim() : ""
+    /// callName, kept through the moment the page says "Ended".
+    readonly property string shownCallName: ended ? _endedCallName : callName
+
     /// formattedAddress, kept through the moment the page says "Ended".
     readonly property string shownAddress: ended ? _endedAddress : formattedAddress
 
@@ -379,9 +397,10 @@ BasePage {
                     Text {
                         id: displayName
 
-                        // The name if the caller is known, else what they
-                        // dialled from. A Contact that has not resolved yet
-                        // reports no name rather than an empty one.
+                        // The name if the caller is known, else the name the
+                        // call carries, else what they dialled from. A Contact
+                        // that has not resolved yet reports no name rather than
+                        // an empty one.
                         readonly property string contactName:
                             root.currentContact ? String(root.currentContact.displayLabel || "").trim() : ""
 
@@ -393,7 +412,8 @@ BasePage {
                         lineHeight: Units.gu(3.6)
                         lineHeightMode: Text.FixedHeight
                         text: root.conferenceOnly ? CallMessages.conferenceCall
-                            : contactName.length > 0 ? contactName : root.shownAddress
+                            : contactName.length > 0 ? contactName
+                            : root.shownCallName.length > 0 ? root.shownCallName : root.shownAddress
                     }
 
                     Text {
