@@ -283,7 +283,9 @@ Item {
                                  ServiceLabels.templateIdToServiceName(account.templateId),
                     videoFormat: capability.videoFormat || templateCapability.videoFormat || "none",
                     networkName: template.name || "",
-                    icon: (template.icon && template.icon.loc_32x32) || ""
+                    icon: (template.icon && template.icon.loc_32x32) || "",
+                    // for a banner, which draws its icon larger than a list does
+                    bannerIcon: (template.icon && (template.icon.loc_48x48 || template.icon.loc_32x32)) || ""
                 });
             });
         });

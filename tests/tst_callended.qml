@@ -52,12 +52,41 @@ Item {
         id: managerComponent
         NotificationManager {
             property var posted: []
+            property var icons: []
             function _createToast(message, launchParams, overrides) {
                 var list = posted.slice();
                 list.push(message);
                 posted = list;
+                var shown = icons.slice();
+                shown.push(overrides && overrides.iconUrl ? overrides.iconUrl : "");
+                icons = shown;
                 return { message: message };
             }
+        }
+    }
+
+    // The entry that leads back to a call: kept, and its id given when the
+    // test says so, as the notification service answers later.
+    Component {
+        id: returnComponent
+        NotificationManager {
+            returnToCallDelayMs: 30
+            property var entries: []
+            property var closed: []
+            property var giveId: null
+            callTransports: QtObject {
+                function transportFor(id) {
+                    return id === "type_teams" ? { icon: "/small.png", bannerIcon: "/teams.png" } : null;
+                }
+            }
+            function _createToast(message, launchParams, overrides, posted) {
+                entries = entries.concat([ { message: message, title: overrides.title,
+                                             icon: overrides.iconUrl || "",
+                                             action: launchParams.params.action } ]);
+                giveId = posted;
+                return {};
+            }
+            function _closeToast(toastId) { closed = closed.concat([ toastId ]); }
         }
     }
 
@@ -173,6 +202,38 @@ Item {
                                       + " ended" ]);
         }
 
+        /// No contact, and the call has a name of its own (a meeting's
+        /// title): that, not the line id, which for a meeting is a thread id.
+        function test_theBannerShowsTheCallsOwnName() {
+            var manager = createTemporaryObject(managerComponent, root);
+            manager.notifyCallEnded({ lineId: "19:meeting_AbCdEf@thread.v2", displayName: "Weekly sync",
+                                      isMultiparty: false });
+            compare(manager.posted, [ "Call with Weekly sync ended" ]);
+        }
+
+        /// A contact's name comes before the name the call carries.
+        function test_theContactComesBeforeTheCallsOwnName() {
+            var contacts = createTemporaryObject(contactsComponent, root);
+            tryVerify(function() { return contacts.count > 0; }, 5000, "no test contacts");
+            var manager = createTemporaryObject(managerComponent, root, { contacts: contacts });
+            manager.notifyCallEnded({ lineId: "+420505521234", displayName: "someone", isMultiparty: false });
+            compare(manager.posted, [ "Call with Mary Spetzler ended" ]);
+        }
+
+        /// A call over a messaging service carries that service's icon; one
+        /// whose service has none, or is not known, the Phone app's.
+        function test_theBannerCarriesTheServicesIcon() {
+            var services = { transportFor: function(id) {
+                return id === "type_teams" ? { icon: "/small.png", bannerIcon: "/teams.png" }
+                     : id === "type_plain" ? { icon: "", bannerIcon: "" } : null; } };
+            var manager = createTemporaryObject(managerComponent, root, { callTransports: services });
+            manager.notifyCallEnded({ lineId: "a", displayName: "Weekly sync", providerId: "type_teams" });
+            manager.notifyCallEnded({ lineId: "b", providerId: "type_plain" });
+            manager.notifyCallEnded({ lineId: "c", providerId: "type_unknown" });
+            manager.notifyCallEnded({ lineId: "d" });
+            compare(manager.icons, [ "/teams.png", "", "", "" ]);
+        }
+
         function test_theBannerWithoutANumber() {
             var manager = createTemporaryObject(managerComponent, root);
             manager.notifyCallEnded({ lineId: "", isMultiparty: false });
@@ -185,6 +246,79 @@ Item {
             manager.notifyCallEnded({ lineId: "5550001", isMultiparty: true });
             manager.notifyCallEnded({ lineId: "5550002", isMultiparty: true });
             compare(manager.posted, [ "Conference call ended" ]);
+        }
+
+        // --- the way back to a call ---------------------------------------
+
+        readonly property var meeting: ({ lineId: "19:meeting_AbCdEf@thread.v2",
+                                          displayName: "Weekly sync", providerId: "type_teams" })
+
+        /// Away from a call that goes on: an entry under the service's icon
+        /// that leads back; gone when the call screen is back in front.
+        function test_awayFromACallThereIsAWayBack() {
+            var manager = createTemporaryObject(returnComponent, root, { awayCall: meeting });
+            manager.callAway = true;
+            compare(manager.entries.length, 0, "posted before the screen had been away a while");
+            tryCompare(manager, "entries", [ { message: "Tap to return to call", title: "Weekly sync",
+                                               icon: "/teams.png", action: "activecall" } ]);
+            manager.giveId("toast-1");
+            manager.callAway = false;
+            compare(manager.closed, [ "toast-1" ]);
+            // and again the next time, as a new entry
+            manager.callAway = true;
+            tryVerify(function() { return manager.entries.length === 2; });
+            manager.giveId("toast-2");
+            manager.callAway = false;
+            compare(manager.closed, [ "toast-1", "toast-2" ]);
+        }
+
+        /// The call screen changing pages is away for a moment: no entry.
+        function test_aMomentAwayIsNotAway() {
+            var manager = createTemporaryObject(returnComponent, root, { awayCall: meeting });
+            manager.callAway = true;
+            manager.callAway = false;
+            wait(120);
+            compare(manager.entries.length, 0);
+            compare(manager.closed.length, 0);
+        }
+
+        /// The call ends before the notification service has answered: the
+        /// entry is taken down when its id comes.
+        function test_theEntryOfACallThatEndedMeanwhileGoes() {
+            var manager = createTemporaryObject(returnComponent, root, { awayCall: meeting });
+            manager.callAway = true;
+            tryVerify(function() { return manager.entries.length === 1; });
+            manager.callAway = false;
+            compare(manager.closed.length, 0, "closed an entry that has no id yet");
+            manager.giveId("toast-9");
+            compare(manager.closed, [ "toast-9" ]);
+        }
+
+        /// One entry however often the call's details change while away, and
+        /// none the notification service refused is closed.
+        function test_oneEntryPerTimeAway() {
+            var manager = createTemporaryObject(returnComponent, root, { awayCall: meeting });
+            manager.callAway = true;
+            tryVerify(function() { return manager.entries.length === 1; });
+            manager.awayCall = { lineId: "x", displayName: "Other", providerId: "type_teams" };
+            manager._postReturnToCall();
+            manager.giveId("");
+            manager._postReturnToCall();
+            tryVerify(function() { return manager.entries.length === 2; }, 500,
+                      "a refused entry was not asked for again");
+            manager.giveId("toast-3");
+            manager._postReturnToCall();
+            compare(manager.entries.length, 2, "a second entry for the same time away");
+            manager.callAway = false;
+            compare(manager.closed, [ "toast-3" ]);
+        }
+
+        /// A call with neither contact, name nor number.
+        function test_aNamelessCallIsInProgress() {
+            var manager = createTemporaryObject(returnComponent, root, { awayCall: { lineId: "" } });
+            manager.callAway = true;
+            tryCompare(manager, "entries", [ { message: "Tap to return to call", title: "Call in progress",
+                                               icon: "", action: "activecall" } ]);
         }
 
         // --- the call screen ---------------------------------------------

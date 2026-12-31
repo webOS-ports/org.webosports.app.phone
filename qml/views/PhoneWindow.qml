@@ -552,6 +552,11 @@ WebOSWindow {
     }
 
     function _askVideo(voiceCall) {
+        // The question is put once the camera capability is known, and the call
+        // can have ended while that was asked: nothing then takes the question
+        // down again, onEndingCall() has been and gone.
+        if (!voiceCall || voiceCall.status === VoiceCall.STATUS_DISCONNECTED)
+            return;
         videoRequestAlert.voiceCall = voiceCall;
         videoRequestAlert.showQuestion(qsTr("Switch to video?"),
             qsTr("%1 wants to start a video call.").arg(_videoCallerName(voiceCall)), "",
@@ -651,7 +656,12 @@ WebOSWindow {
         }
 
         function onEndingCall(voiceCall) {
-            if (videoRequestAlert.voiceCall === voiceCall) {
+            // endingCall() carries a record of the call (_callRecord), never
+            // the call itself: the two are told to be the same by the handler
+            // id. Compared as objects they never were, and the question
+            // stayed up over the dialpad after its call had ended.
+            if (videoRequestAlert.voiceCall && voiceCall
+                    && videoRequestAlert.voiceCall.handlerId === voiceCall.handlerId) {
                 videoRequestAlert.hide();
                 videoRequestAlert.voiceCall = null;
             }

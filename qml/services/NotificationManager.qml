@@ -49,8 +49,108 @@ Item {
     property TelephonyManager telephonyManager
     property ContactsModel contacts
     property CallAlertSounds alertSounds
+    /// The call services (CallTransports), for the icon of the service a call
+    /// went over. Without it every banner carries the Phone app's icon.
+    property var callTransports: null
 
     readonly property string appId: "org.webosports.app.phone"
+
+    /*
+     * The way back to a call from another app. 2.2.4 had none: a call that
+     * was going on while another card was in front could be found only by
+     * its card. A Teams meeting is left for Messaging or Email many times
+     * over, so while a call is going on and its screen is not what the user
+     * is looking at, the notification area has an entry for it, under the
+     * icon of the service it goes over: the call's name and "Tap to return
+     * to call". A tap brings the call screen forward (the launch action
+     * "activecall"). The entry goes when the call ends or its screen is
+     * back in front.
+     *
+     * main.qml says when: `callAway`, and `awayCall`, the call it is about.
+     * The entry is posted only once the screen has been away for
+     * returnToCallDelayMs, as it is away for a moment whenever the call
+     * screen changes between its voice and its video page.
+     */
+    property bool callAway: false
+    property var awayCall: null
+    property int returnToCallDelayMs: 1500
+
+    /// The entry's id once the notification service has given it; "" before.
+    property string _returnToastId: ""
+    /// The entry was asked for and its id is still on its way.
+    property bool _returnPosting: false
+
+    onCallAwayChanged: {
+        if (callAway) {
+            returnDelay.restart();
+        } else {
+            returnDelay.stop();
+            _closeReturnToCall();
+        }
+    }
+
+    Timer {
+        id: returnDelay
+        interval: notificationManager.returnToCallDelayMs
+        onTriggered: notificationManager._postReturnToCall()
+    }
+
+    function _postReturnToCall() {
+        if (!callAway || _returnPosting || _returnToastId.length > 0)
+            return;
+        var call = awayCall;
+        var name = call ? _callNameFor(call) : "";
+        var overrides = { title: name.length > 0 ? name : CallMessages.callInProgress };
+        var icon = call ? _serviceIconFor(call) : "";
+        if (icon.length > 0)
+            overrides.iconUrl = icon;
+        _returnPosting = true;
+        _createToast(CallMessages.returnToCall, { id: appId, params: { action: "activecall" } },
+                     overrides, function(toastId) {
+                         _returnPosting = false;
+                         _returnToastId = toastId || "";
+                         // the call ended, or its screen came back, meanwhile
+                         if (!callAway)
+                             _closeReturnToCall();
+                     });
+    }
+
+    function _closeReturnToCall() {
+        if (_returnToastId.length === 0)
+            return;
+        var id = _returnToastId;
+        _returnToastId = "";
+        _closeToast(id);
+    }
+
+    function _closeToast(toastId) {
+        lunaService.call("luna://com.webos.notification/closeToast",
+                         JSON.stringify({ toastId: toastId }), undefined,
+                         function(error) { console.log("Could not close notification: " + error); });
+    }
+
+    /// What a call is called in a banner: the contact's name, else the name
+    /// the call itself carries (a meeting's title), else its number as it is
+    /// shown; "" when there is not even a number.
+    function _callNameFor(call) {
+        var lineId = String(call.lineId || "");
+        var name = _displayNameFor(lineId);
+        // A meeting's line id is its thread id, which says nothing to the user.
+        if (name.length === 0)
+            name = String(call.displayName || "");
+        if (name.length === 0 && lineId.length > 0)
+            name = PhoneNumberUtils.formatForDisplay(lineId,
+                                                     contacts ? contacts.countryCode : "US", false);
+        return name;
+    }
+
+    /// The icon of the messaging service a call goes over, from its account
+    /// template; "" for a cellular call, which keeps the Phone app's.
+    function _serviceIconFor(call) {
+        var transport = callTransports && call.providerId
+                ? callTransports.transportFor(call.providerId) : null;
+        return transport ? String(transport.bannerIcon || transport.icon || "") : "";
+    }
 
     /// Emitted alongside the toast so the app can also raise its own alert
     /// window while the screen is off.
@@ -81,7 +181,8 @@ Item {
     /*
      * A call ended the ordinary way while the call screen was not in front:
      * 2.2.4's announceDisconnectNormal banner. "Call with <name> ended", the
-     * name being the contact's or, without one, the number as it is shown;
+     * name being the contact's or, without one, the call's own name or, without
+     * that, the number as it is shown;
      * "Call ended" when there is not even a number; "Conference call ended"
      * once for a conference, whose calls end one after the other. No sound,
      * as legacy's banner had none. Answers the payload posted, if any.
@@ -101,16 +202,16 @@ Item {
             _conferenceEndedAt = now;
             message = CallMessages.conferenceCallEnded;
         } else {
-            var lineId = String(call.lineId || "");
-            var name = _displayNameFor(lineId);
-            if (name.length === 0 && lineId.length > 0)
-                name = PhoneNumberUtils.formatForDisplay(lineId,
-                                                         contacts ? contacts.countryCode : "US", false);
+            var name = _callNameFor(call);
             message = name.length > 0 ? CallMessages.callEndedWith.arg(name)
                                       : CallMessages.callEndedNoName;
         }
 
-        return _createToast(message, { id: appId, params: {} });
+        // A call over a messaging service is announced under that service's
+        // icon, as its messages are; a cellular call under the Phone app's.
+        var icon = _serviceIconFor(call);
+        return _createToast(message, { id: appId, params: {} },
+                            icon.length > 0 ? { iconUrl: icon } : undefined);
     }
 
     /// `silent`: the count did not bring anything new. Answers the payload
@@ -140,8 +241,9 @@ Item {
     }
 
     /// `overrides` adds to or replaces fields of the payload: a title, or an
-    /// icon of the notification's own. Answers the payload posted.
-    function _createToast(message, launchParams, overrides) {
+    /// icon of the notification's own. `posted`, if given, is called with the
+    /// id the notification service gave the entry. Answers the payload posted.
+    function _createToast(message, launchParams, overrides, posted) {
         var payload = {
             sourceId: appId,
             message: message,
@@ -152,8 +254,15 @@ Item {
             payload[key] = overrides[key];
 
         lunaService.call("luna://com.webos.notification/createToast", JSON.stringify(payload),
-                         undefined,
-                         function(error) { console.log("Could not post notification: " + error); });
+                         posted ? function(message) {
+                             var reply = JSON.parse(message.payload);
+                             posted(reply.returnValue === true ? String(reply.toastId || "") : "");
+                         } : undefined,
+                         function(error) {
+                             console.log("Could not post notification: " + error);
+                             if (posted)
+                                 posted("");
+                         });
         return payload;
     }
 
