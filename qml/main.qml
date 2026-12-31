@@ -211,6 +211,12 @@ WebOSWindow {
         contacts: personListModelId
         alertSounds: callAlertSoundsId
         callTransports: callTransportsId
+        // a call is going on and the user is looking at something else
+        callAway: voiceCallMgrWrapperId.hasCallInProgress && !phoneWindow.callScreenInFront
+        awayCall: {
+            voiceCallMgrWrapperId.callsRevision;
+            return voiceCallMgrWrapperId.currentCall() || voiceCallMgrWrapperId.heldCall;
+        }
 
         onMissedCall: (lineId, displayName) => missedCallAlertId.showMissedCall(lineId, displayName)
     }

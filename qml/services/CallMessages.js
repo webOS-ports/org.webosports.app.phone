@@ -41,6 +41,9 @@ var callStateActive = qsTr("Active");
 // The banner for a call that ended while the call screen was not in front
 // (2.2.4's CallSynergizer.announceDisconnectNormal).
 var callEndedWith = qsTr("Call with %1 ended");
+// The entry that leads back to a call from another app (NotificationManager).
+var returnToCall = qsTr("Tap to return to call");
+var callInProgress = qsTr("Call in progress");
 var callEndedNoName = qsTr("Call ended");
 var conferenceCallEnded = qsTr("Conference call ended");
 
