@@ -347,6 +347,13 @@ BasePage {
                     if (name.length > 0)
                         return name;
 
+                    // The name the call itself carries, as on the voice page:
+                    // a meeting's address is an id nobody can read.
+                    name = videoCallPage.voiceCall && videoCallPage.voiceCall.displayName
+                               ? String(videoCallPage.voiceCall.displayName).trim() : "";
+                    if (name.length > 0)
+                        return name;
+
                     return videoCallPage.voiceCall
                                ? PhoneNumberUtils.formatForDisplay(videoCallPage.voiceCall.lineId,
                                                                    videoCallPage.contacts
