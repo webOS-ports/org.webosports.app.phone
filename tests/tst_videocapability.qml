@@ -48,6 +48,7 @@ Item {
             QtObject {
                 property bool showsVideo: true
                 property string lineId: "+10000000000"
+                property string handlerId: "call-1"
                 property string displayName: "A"
                 property int status: VoiceCall.STATUS_ACTIVE
                 function acceptVideo(sendOwn) {}
@@ -105,6 +106,34 @@ Item {
             verify(alert.voiceCall === null, "the question went out before the answer");
             pendingAnswer(true);
             verify(alert.voiceCall === call, "the question was not put after the answer");
+        }
+
+        // The call ended while the capability was being asked: no question.
+        function test_noQuestionForACallThatEndedMeanwhile() {
+            var call = createTemporaryObject(callComponent, root);
+            var alert = findByName(phone, "videoRequestAlert");
+            wrapper.videoRequested(call);
+            call.status = VoiceCall.STATUS_DISCONNECTED;
+            pendingAnswer(true);
+            verify(alert.voiceCall === null, "a question was put for a call that had ended");
+            verify(!alert.visible, "the question is on the screen");
+        }
+
+        // The call ends with the question up: it goes with the call.
+        function test_theQuestionGoesWithTheCall() {
+            var call = createTemporaryObject(callComponent, root);
+            var alert = findByName(phone, "videoRequestAlert");
+            wrapper.videoRequested(call);
+            pendingAnswer(true);
+            verify(alert.voiceCall === call);
+            // another call ending leaves it up
+            wrapper.endingCall({ handlerId: "call-2", status: VoiceCall.STATUS_DISCONNECTED });
+            verify(alert.voiceCall === call, "another call's end took the question down");
+            verify(alert.visible);
+            // the call's own end comes as a record of it, not as the call
+            wrapper.endingCall({ handlerId: call.handlerId, status: VoiceCall.STATUS_DISCONNECTED });
+            verify(alert.voiceCall === null, "the question outlived its call");
+            verify(!alert.visible, "the question is still on the screen");
         }
 
         function findByName(item, name) {
